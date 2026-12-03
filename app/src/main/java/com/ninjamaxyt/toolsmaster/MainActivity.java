@@ -27,6 +27,7 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Spinner;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
@@ -38,9 +39,11 @@ import rikka.shizuku.Shizuku;
 public class MainActivity extends AppCompatActivity {
 
     private static final String BGMI_PKG = "com.pubg.imobile";
+    private static final String URL_YOUTUBE = "https://www.youtube.com/@ninjamaxyt92";
+    private static final String URL_TELEGRAM = "https://t.me/ninjamaxyt92";
     private static final int SHIZUKU_REQ_CODE = 1001;
 
-    private View gatewayContainer, dashboardContainer, circleRevealView, launchOverlay, shizukuRow, successPopupOverlay, cardSuccessPopup;
+    private View gatewayContainer, dashboardContainer, circleRevealView, launchOverlay, shizukuRow, successPopupOverlay, cardSuccessPopup, supportPopupOverlay;
     private RogLaunchView rogLaunchView;
     private TextView tvSuccessDetails;
     private TextView tvDeviceInfo, tvShizukuSub, btnModeLegacy, btnModeModern;
@@ -91,6 +94,7 @@ public class MainActivity extends AppCompatActivity {
         rogLaunchView = findViewById(R.id.rogLaunchView);
         successPopupOverlay = findViewById(R.id.successPopupOverlay);
         cardSuccessPopup = findViewById(R.id.cardSuccessPopup);
+        supportPopupOverlay = findViewById(R.id.supportPopupOverlay);
         tvSuccessDetails = findViewById(R.id.tvSuccessDetails);
         shizukuRow = findViewById(R.id.shizukuRow);
 
@@ -176,6 +180,24 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        // Support Button & Popup Actions
+        findViewById(R.id.btnSupport).setOnClickListener(v -> supportPopupOverlay.setVisibility(View.VISIBLE));
+        findViewById(R.id.btnCloseSupport).setOnClickListener(v -> supportPopupOverlay.setVisibility(View.GONE));
+        supportPopupOverlay.setOnClickListener(v -> supportPopupOverlay.setVisibility(View.GONE));
+
+        findViewById(R.id.btnSupportYoutube).setOnClickListener(v -> {
+            supportPopupOverlay.setVisibility(View.GONE);
+            openExternalUrl(URL_YOUTUBE);
+        });
+
+        findViewById(R.id.btnSupportTelegram).setOnClickListener(v -> {
+            supportPopupOverlay.setVisibility(View.GONE);
+            openExternalUrl(URL_TELEGRAM);
+        });
+
+        // Default Reset Button
+        findViewById(R.id.btnDefaultReset).setOnClickListener(v -> confirmAndResetGameFiles());
+
         findViewById(R.id.cardBgmiSelect).setOnClickListener(v -> startGatewayTransition());
 
         btnAction.setOnClickListener(v -> {
@@ -191,6 +213,62 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         refreshShizukuToggleState();
+    }
+
+    private void openExternalUrl(String url) {
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Unable to open link", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void confirmAndResetGameFiles() {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Default Reset")
+                .setMessage("This will remove patched graphics & resolution files (Active.sav, GameUserSettings.ini, UserCustom.ini). BGMI will restore default settings automatically when opened. Continue?")
+                .setPositiveButton("RESET NOW", (dialog, which) -> performDefaultReset())
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void performDefaultReset() {
+        if (isModernAndroidMode) {
+            if (!isShizukuRunning()) {
+                showAlert("Shizuku Not Running", "Please start Shizuku first to reset game files.");
+                return;
+            }
+            if (!isShizukuGranted()) {
+                showAlert("Shizuku Permission Required", "Please enable the Shizuku toggle at the top first.");
+                return;
+            }
+        } else {
+            if (!checkLegacyStoragePermission()) {
+                requestLegacyStoragePermission();
+                return;
+            }
+        }
+
+        new Thread(() -> {
+            try {
+                ConfigEngine.resetToDefault(BGMI_PKG, isModernAndroidMode);
+                runOnUiThread(() -> {
+                    lastAppliedSignature = "";
+                    spResolution.setSelection(0);
+                    spGraphics.setSelection(0);
+                    spFps.setSelection(2);
+                    spStyle.setSelection(1);
+                    resetActionButton();
+                    Toast.makeText(this, "Game config reset to Default!", Toast.LENGTH_SHORT).show();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    String msg = e.getMessage() != null ? e.getMessage() : "Reset failed";
+                    showAlert("Reset Failed", msg);
+                });
+            }
+        }).start();
     }
 
     private void startGatewayTransition() {

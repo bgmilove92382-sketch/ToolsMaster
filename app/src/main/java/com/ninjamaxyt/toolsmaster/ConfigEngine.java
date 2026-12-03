@@ -68,7 +68,6 @@ public class ConfigEngine {
         File localGus = new File(workDir, "GameUserSettings.ini");
         File localUserCustom = new File(workDir, "UserCustom.ini");
 
-        // 1. Pull live game files from device
         if (useShizuku) {
             String pullCmd = "mkdir -p '" + workDir.getAbsolutePath() + "' && "
                     + "(cp -f '" + targetSav + "/Active.sav' '" + localSav.getAbsolutePath() + "' 2>/dev/null || true) && "
@@ -97,7 +96,6 @@ public class ConfigEngine {
                 ? readFileBytes(localUserCustom)
                 : readAssetBytes(ctx, "UserCustom.ini");
 
-        // 2. Patch Active.sav using dynamic IntProperty offset finder
         patchSavIntPropertyDynamic(savBytes, "BattleFPS", fps);
         patchSavIntPropertyDynamic(savBytes, "BattleRenderQuality", gfx);
         patchSavIntPropertyDynamic(savBytes, "LobbyRenderQuality", gfx);
@@ -106,7 +104,6 @@ public class ConfigEngine {
         patchSavIntPropertyDynamic(savBytes, "LobbyRenderStyle", style);
         writeBytes(localSav, savBytes);
 
-        // 3. Patch Resolution ONLY when not "Default"
         boolean applyResolution = resolution != null && RES_QUALITY_MAP.containsKey(resolution);
         if (applyResolution) {
             String resQuality = RES_QUALITY_MAP.get(resolution);
@@ -121,7 +118,6 @@ public class ConfigEngine {
             writeBytes(localUserCustom, ucText.getBytes(StandardCharsets.UTF_8));
         }
 
-        // 4. Push patched files back to BGMI directory
         if (useShizuku) {
             StringBuilder pushCmd = new StringBuilder();
             pushCmd.append("mkdir -p '").append(targetSav).append("' '").append(targetCfg).append("' && ");
@@ -144,11 +140,27 @@ public class ConfigEngine {
         }
     }
 
+    public static void resetToDefault(String pkg, boolean useShizuku) throws Exception {
+        String baseGameDir = Environment.getExternalStorageDirectory().getAbsolutePath()
+                + "/Android/data/" + pkg + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved";
+        String targetCfg = baseGameDir + "/Config/Android";
+        String targetSav = baseGameDir + "/SaveGames";
+
+        if (useShizuku) {
+            String resetCmd = "rm -f '" + targetSav + "/Active.sav' '"
+                    + targetCfg + "/GameUserSettings.ini' '"
+                    + targetCfg + "/UserCustom.ini'";
+            runShizukuShell(resetCmd);
+        } else {
+            new File(targetSav, "Active.sav").delete();
+            new File(targetCfg, "GameUserSettings.ini").delete();
+            new File(targetCfg, "UserCustom.ini").delete();
+        }
+    }
+
     private static void patchSavIntPropertyDynamic(byte[] data, String propName, int newValue) {
         byte[] key = (propName + "\0").getBytes(StandardCharsets.US_ASCII);
         byte[] typeTag = "IntProperty\0".getBytes(StandardCharsets.US_ASCII);
-        // Exact UE4 IntProperty payload prefix verified from Active.sav hex dump:
-        // 04 00 00 00 (size=4) + 00 00 00 00 (index=0) + 00 (null) = 9 bytes
         byte[] exactHeader = new byte[]{0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
         for (int i = 0; i < data.length - key.length - 30; i++) {
@@ -189,7 +201,6 @@ public class ConfigEngine {
     }
 
     private static String updateUserCustomResolutionCvar(String ucText, String newCvarLine) {
-        // Remove any previous resolution scale CVar (prefix 0B5734161B10151C3A16170D1C170D2A)
         ucText = ucText.replaceAll("(?m)^\\+CVars=0B5734161B10151C3A16170D1C170D2A.*\r?\n?", "");
         if (newCvarLine == null || newCvarLine.isEmpty()) {
             return ucText;

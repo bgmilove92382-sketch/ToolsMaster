@@ -112,7 +112,7 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingHorizontal="18dp"
-                android:paddingBottom="16dp">
+                android:paddingBottom="12dp">
 
                 <!-- COMPACT DEVICE + ANDROID MODE + SHIZUKU TOGGLE CARD -->
                 <LinearLayout
@@ -295,13 +295,52 @@
             </LinearLayout>
         </ScrollView>
 
-        <!-- SINGLE DYNAMIC ACTION BUTTON -->
+        <!-- SUPPORT & DEFAULT RESET BAR + MAIN ACTION BUTTON -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="vertical"
             android:paddingHorizontal="18dp"
-            android:paddingVertical="14dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="14dp"
             android:background="#090A0D">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="10dp"
+                android:gravity="end"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnSupport"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:layout_marginEnd="10dp"
+                    android:background="@drawable/bg_pill_inactive"
+                    android:gravity="center"
+                    android:paddingHorizontal="16dp"
+                    android:text="SUPPORT"
+                    android:textColor="#38BDF8"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:clickable="true"
+                    android:focusable="true"/>
+
+                <TextView
+                    android:id="@+id/btnDefaultReset"
+                    android:layout_width="wrap_content"
+                    android:layout_height="38dp"
+                    android:background="@drawable/bg_pill_inactive"
+                    android:gravity="center"
+                    android:paddingHorizontal="16dp"
+                    android:text="DEFAULT RESET"
+                    android:textColor="#FF5252"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:clickable="true"
+                    android:focusable="true"/>
+            </LinearLayout>
 
             <Button
                 android:id="@+id/btnAction"
@@ -314,6 +353,114 @@
                 android:textStyle="bold"/>
         </LinearLayout>
     </LinearLayout>
+
+    <!-- SUPPORT POPUP OVERLAY (YOUTUBE + TELEGRAM WITH LOGOS) -->
+    <FrameLayout
+        android:id="@+id/supportPopupOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B3050608"
+        android:visibility="gone"
+        android:clickable="true"
+        android:focusable="true">
+
+        <LinearLayout
+            android:layout_width="300dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_surface_card"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="SUPPORT &amp; UPDATES"
+                android:textColor="#76FF03"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.06"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="Join Ninja Max YT for latest updates &amp; help"
+                android:textColor="#94A3B8"
+                android:textSize="12sp"/>
+
+            <!-- YouTube Option -->
+            <LinearLayout
+                android:id="@+id/btnSupportYoutube"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/bg_pill_inactive"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:src="@drawable/ic_youtube_logo"/>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="YouTube (@ninjamaxyt92)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
+            </LinearLayout>
+
+            <!-- Telegram Option -->
+            <LinearLayout
+                android:id="@+id/btnSupportTelegram"
+                android:layout_width="match_parent"
+                android:layout_height="50dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_pill_inactive"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="14dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:src="@drawable/ic_telegram_logo"/>
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="12dp"
+                    android:layout_weight="1"
+                    android:text="Telegram (@ninjamaxyt92)"
+                    android:textColor="#FFFFFF"
+                    android:textSize="13sp"
+                    android:textStyle="bold"/>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnCloseSupport"
+                android:layout_width="match_parent"
+                android:layout_height="38dp"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:text="CLOSE"
+                android:textColor="#94A3B8"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:clickable="true"
+                android:focusable="true"/>
+        </LinearLayout>
+    </FrameLayout>
 
     <!-- SUCCESSFUL APPLIED POPUP OVERLAY -->
     <FrameLayout
