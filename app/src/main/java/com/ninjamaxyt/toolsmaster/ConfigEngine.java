@@ -122,7 +122,6 @@ public class ConfigEngine {
                 writeBytes(localGus, gusText.getBytes(StandardCharsets.UTF_8));
             }
 
-            // Use existing live UserCustom.ini if present, otherwise clean minimal header (avoid bloated potato asset)
             String ucText = (localUserCustom.exists() && localUserCustom.length() > 10)
                     ? new String(readFileBytes(localUserCustom), StandardCharsets.UTF_8)
                     : "[UserCustom DeviceProfile]\n";
@@ -231,14 +230,14 @@ public class ConfigEngine {
     }
 
     private static String updateUserCustomAdvanceCvars(String ucText, boolean shadowEnable, int aaMode) {
-        // Remove all previous shadow & MSAA CVars anywhere in UserCustom.ini so nothing overrides them
         String[] prefixes = new String[]{
                 encodeCvar("r.UserShadowSwitch="),
                 encodeCvar("r.ShadowQuality="),
                 encodeCvar("r.UserMSAASetting="),
                 encodeCvar("r.UserMSAAValue="),
                 encodeCvar("r.MSAACount="),
-                encodeCvar("r.MobileMSAA=")
+                encodeCvar("r.MobileMSAA="),
+                encodeCvar("r.DefaultFeature.AntiAliasing=")
         };
         for (String p : prefixes) {
             ucText = ucText.replaceAll("(?m)^\\+CVars=" + p + ".*\r?\n?", "");
@@ -247,18 +246,17 @@ public class ConfigEngine {
         StringBuilder block = new StringBuilder();
         if (shadowEnable) {
             block.append("+CVars=").append(encodeCvar("r.UserShadowSwitch=1")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.ShadowQuality=2")).append("\n");
         }
         if (aaMode == 1) {
+            block.append("+CVars=").append(encodeCvar("r.DefaultFeature.AntiAliasing=3.0")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.MobileMSAA=2.0")).append("\n");
             block.append("+CVars=").append(encodeCvar("r.UserMSAASetting=1")).append("\n");
             block.append("+CVars=").append(encodeCvar("r.UserMSAAValue=2")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.MSAACount=2.0")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.MobileMSAA=2.0")).append("\n");
         } else if (aaMode == 2) {
+            block.append("+CVars=").append(encodeCvar("r.DefaultFeature.AntiAliasing=3.0")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.MobileMSAA=2.0")).append("\n");
             block.append("+CVars=").append(encodeCvar("r.UserMSAASetting=1")).append("\n");
             block.append("+CVars=").append(encodeCvar("r.UserMSAAValue=4")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.MSAACount=4.0")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.MobileMSAA=4.0")).append("\n");
         }
 
         if (block.length() == 0) {
