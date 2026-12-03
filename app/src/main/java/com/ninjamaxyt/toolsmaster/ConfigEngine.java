@@ -22,6 +22,14 @@ public class ConfigEngine {
     private static final Map<String, String> RES_QUALITY_MAP = new HashMap<>();
     private static final Map<String, String> RES_CVAR_MAP = new HashMap<>();
 
+    // Verified BGMI 4.7+ UserCustom.ini Hex CVars (XOR 0x79)
+    // r.UserShadowSwitch=1 (Enable) / 0 (Disable)
+    private static final String CVAR_SHADOW_ENABLE  = "+CVars=0B572C0A1C0B2A11181D160E2A0E100D1A114448";
+    // r.UserMSAASetting=1 & r.UserMSAAValue=2 / 4
+    private static final String CVAR_MSAA_SETTING_ON = "+CVars=0B572C0A1C0B342A38382A1C0D0D10171E4448";
+    private static final String CVAR_MSAA_VAL_2X     = "+CVars=0B572C0A1C0B342A38382F18150C1C444B";
+    private static final String CVAR_MSAA_VAL_4X     = "+CVars=0B572C0A1C0B342A38382F18150C1C444D";
+
     static {
         RES_QUALITY_MAP.put("640x480", "50");
         RES_CVAR_MAP.put("640x480", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574F49");
@@ -54,7 +62,8 @@ public class ConfigEngine {
         RES_CVAR_MAP.put("1920x1080", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4448574D49");
     }
 
-    public static void patchAndApplyLive(Context ctx, String pkg, String resolution, int gfx, int fps, int style, boolean useShizuku) throws Exception {
+    // aaMode: 0 = Default, 1 = 2x, 2 = 4x
+    public static void patchAndApplyLive(Context ctx, String pkg, String resolution, int gfx, int fps, int style, boolean shadowEnable, int aaMode, boolean useShizuku) throws Exception {
         String baseGameDir = Environment.getExternalStorageDirectory().getAbsolutePath()
                 + "/Android/data/" + pkg + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved";
         String targetCfg = baseGameDir + "/Config/Android";
@@ -105,16 +114,22 @@ public class ConfigEngine {
         writeBytes(localSav, savBytes);
 
         boolean applyResolution = resolution != null && RES_QUALITY_MAP.containsKey(resolution);
-        if (applyResolution) {
-            String resQuality = RES_QUALITY_MAP.get(resolution);
-            String cvarLine = RES_CVAR_MAP.get(resolution);
+        boolean applyAdvance = shadowEnable || aaMode > 0;
+        boolean needsIniWrite = applyResolution || applyAdvance;
 
-            String gusText = new String(gusBytes, StandardCharsets.UTF_8);
-            gusText = upsertIniKey(gusText, "[ScalabilityGroups]", "sg.ResolutionQuality", resQuality);
-            writeBytes(localGus, gusText.getBytes(StandardCharsets.UTF_8));
+        if (needsIniWrite) {
+            if (applyResolution) {
+                String resQuality = RES_QUALITY_MAP.get(resolution);
+                String gusText = new String(gusBytes, StandardCharsets.UTF_8);
+                gusText = upsertIniKey(gusText, "[ScalabilityGroups]", "sg.ResolutionQuality", resQuality);
+                writeBytes(localGus, gusText.getBytes(StandardCharsets.UTF_8));
+            }
 
             String ucText = new String(ucBytes, StandardCharsets.UTF_8);
-            ucText = updateUserCustomResolutionCvar(ucText, cvarLine);
+            if (applyResolution) {
+                ucText = updateUserCustomResolutionCvar(ucText, RES_CVAR_MAP.get(resolution));
+            }
+            ucText = updateUserCustomAdvanceCvars(ucText, shadowEnable, aaMode);
             writeBytes(localUserCustom, ucText.getBytes(StandardCharsets.UTF_8));
         }
 
@@ -125,8 +140,11 @@ public class ConfigEngine {
             pushCmd.append("chmod 660 '").append(targetSav).append("/Active.sav'");
             if (applyResolution) {
                 pushCmd.append(" && cp -f '").append(localGus.getAbsolutePath()).append("' '").append(targetCfg).append("/GameUserSettings.ini'");
+                pushCmd.append(" && chmod 660 '").append(targetCfg).append("/GameUserSettings.ini'");
+            }
+            if (needsIniWrite) {
                 pushCmd.append(" && cp -f '").append(localUserCustom.getAbsolutePath()).append("' '").append(targetCfg).append("/UserCustom.ini'");
-                pushCmd.append(" && chmod 660 '").append(targetCfg).append("/GameUserSettings.ini' '").append(targetCfg).append("/UserCustom.ini'");
+                pushCmd.append(" && chmod 660 '").append(targetCfg).append("/UserCustom.ini'");
             }
             runShizukuShell(pushCmd.toString());
         } else {
@@ -135,6 +153,9 @@ public class ConfigEngine {
             if (applyResolution) {
                 new File(targetCfg).mkdirs();
                 copyFile(localGus, new File(targetCfg, "GameUserSettings.ini"));
+            }
+            if (needsIniWrite) {
+                new File(targetCfg).mkdirs();
                 copyFile(localUserCustom, new File(targetCfg, "UserCustom.ini"));
             }
         }
@@ -209,6 +230,30 @@ public class ConfigEngine {
             return ucText.replace("[UserCustom DeviceProfile]", "[UserCustom DeviceProfile]\n" + newCvarLine);
         }
         return ucText + "\n[UserCustom DeviceProfile]\n" + newCvarLine + "\n";
+    }
+
+    private static String updateUserCustomAdvanceCvars(String ucText, boolean shadowEnable, int aaMode) {
+        // Clean existing UserShadowSwitch & UserMSAA CVars first
+        ucText = ucText.replaceAll("(?m)^\\+CVars=0B572C0A1C0B2A11181D160E2A0E100D1A11.*\r?\n?", "");
+        ucText = ucText.replaceAll("(?m)^\\+CVars=0B572C0A1C0B342A3838.*\r?\n?", "");
+
+        StringBuilder block = new StringBuilder();
+        if (shadowEnable) {
+            block.append(CVAR_SHADOW_ENABLE).append("\n");
+        }
+        if (aaMode == 1) {
+            block.append(CVAR_MSAA_SETTING_ON).append("\n").append(CVAR_MSAA_VAL_2X).append("\n");
+        } else if (aaMode == 2) {
+            block.append(CVAR_MSAA_SETTING_ON).append("\n").append(CVAR_MSAA_VAL_4X).append("\n");
+        }
+
+        if (block.length() == 0) {
+            return ucText;
+        }
+        if (ucText.contains("[UserCustom DeviceProfile]")) {
+            return ucText.replace("[UserCustom DeviceProfile]", "[UserCustom DeviceProfile]\n" + block.toString().trim());
+        }
+        return ucText + "\n[UserCustom DeviceProfile]\n" + block;
     }
 
     private static void runShizukuShell(String command) throws Exception {

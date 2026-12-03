@@ -43,17 +43,22 @@ public class MainActivity extends AppCompatActivity {
     private static final String URL_TELEGRAM = "https://t.me/ninjamaxyt92";
     private static final int SHIZUKU_REQ_CODE = 1001;
 
-    private View gatewayContainer, dashboardContainer, circleRevealView, launchOverlay, shizukuRow, successPopupOverlay, cardSuccessPopup, supportPopupOverlay;
+    private View gatewayContainer, dashboardContainer, circleRevealView, launchOverlay, shizukuRow, successPopupOverlay, cardSuccessPopup, supportPopupOverlay, advancePopupOverlay;
     private RogLaunchView rogLaunchView;
-    private TextView tvSuccessDetails;
+    private TextView tvSuccessDetails, tvAdvanceSummary, tvShadowState, tvAaState;
     private TextView tvDeviceInfo, tvShizukuSub, btnModeLegacy, btnModeModern;
-    private SwitchCompat swShizuku;
+    private TextView btnAaDefault, btnAa2x, btnAa4x;
+    private SwitchCompat swShizuku, swShadows, swAntiAliasing;
     private Spinner spResolution, spGraphics, spFps, spStyle;
     private Button btnAction;
 
     private boolean isModernAndroidMode = true;
     private boolean isAppliedState = false;
     private String lastAppliedSignature = "";
+
+    // Advance Graphics State: shadowEnabled (false=Default, true=Enable), aaMode (0=Default, 1=2x, 2=4x)
+    private boolean isShadowEnabled = false;
+    private int selectedAaMode = 0;
 
     private final String[] resLabels = {
             "Default", "640x480", "768x480", "800x600", "960x540",
@@ -95,7 +100,11 @@ public class MainActivity extends AppCompatActivity {
         successPopupOverlay = findViewById(R.id.successPopupOverlay);
         cardSuccessPopup = findViewById(R.id.cardSuccessPopup);
         supportPopupOverlay = findViewById(R.id.supportPopupOverlay);
+        advancePopupOverlay = findViewById(R.id.advancePopupOverlay);
         tvSuccessDetails = findViewById(R.id.tvSuccessDetails);
+        tvAdvanceSummary = findViewById(R.id.tvAdvanceSummary);
+        tvShadowState = findViewById(R.id.tvShadowState);
+        tvAaState = findViewById(R.id.tvAaState);
         shizukuRow = findViewById(R.id.shizukuRow);
 
         tvDeviceInfo = findViewById(R.id.tvDeviceInfo);
@@ -103,6 +112,12 @@ public class MainActivity extends AppCompatActivity {
         btnModeLegacy = findViewById(R.id.btnModeLegacy);
         btnModeModern = findViewById(R.id.btnModeModern);
         swShizuku = findViewById(R.id.swShizuku);
+        swShadows = findViewById(R.id.swShadows);
+        swAntiAliasing = findViewById(R.id.swAntiAliasing);
+
+        btnAaDefault = findViewById(R.id.btnAaDefault);
+        btnAa2x = findViewById(R.id.btnAa2x);
+        btnAa4x = findViewById(R.id.btnAa4x);
 
         spResolution = findViewById(R.id.spResolution);
         spGraphics = findViewById(R.id.spGraphics);
@@ -123,13 +138,13 @@ public class MainActivity extends AppCompatActivity {
 
         btnModeLegacy.setOnClickListener(v -> {
             isModernAndroidMode = false;
-            resetActionButton();
+            syncApplyButtonState();
             updateAndroidModeUI();
         });
 
         btnModeModern.setOnClickListener(v -> {
             isModernAndroidMode = true;
-            resetActionButton();
+            syncApplyButtonState();
             updateAndroidModeUI();
         });
 
@@ -143,15 +158,7 @@ public class MainActivity extends AppCompatActivity {
         AdapterView.OnItemSelectedListener smartStateListener = new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (!lastAppliedSignature.isEmpty()) {
-                    if (getCurrentSelectionSignature().equals(lastAppliedSignature)) {
-                        isAppliedState = true;
-                        btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
-                        btnAction.setText("LAUNCH GAME");
-                    } else {
-                        resetActionButton();
-                    }
-                }
+                syncApplyButtonState();
             }
 
             @Override
@@ -161,6 +168,50 @@ public class MainActivity extends AppCompatActivity {
         spGraphics.setOnItemSelectedListener(smartStateListener);
         spFps.setOnItemSelectedListener(smartStateListener);
         spStyle.setOnItemSelectedListener(smartStateListener);
+
+        // Advance Graphics Card & Popup Controls
+        findViewById(R.id.cardAdvanceGraphics).setOnClickListener(v -> advancePopupOverlay.setVisibility(View.VISIBLE));
+        findViewById(R.id.btnCloseAdvance).setOnClickListener(v -> advancePopupOverlay.setVisibility(View.GONE));
+        advancePopupOverlay.setOnClickListener(v -> advancePopupOverlay.setVisibility(View.GONE));
+
+        swShadows.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            isShadowEnabled = isChecked;
+            updateAdvanceUI();
+            syncApplyButtonState();
+        });
+
+        swAntiAliasing.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (isChecked) {
+                if (selectedAaMode == 0) selectedAaMode = 1; // Default to 2x when toggled ON
+            } else {
+                selectedAaMode = 0; // Revert to Default when toggled OFF
+            }
+            updateAdvanceUI();
+            syncApplyButtonState();
+        });
+
+        btnAaDefault.setOnClickListener(v -> {
+            selectedAaMode = 0;
+            swAntiAliasing.setChecked(false);
+            updateAdvanceUI();
+            syncApplyButtonState();
+        });
+
+        btnAa2x.setOnClickListener(v -> {
+            selectedAaMode = 1;
+            if (!swAntiAliasing.isChecked()) swAntiAliasing.setChecked(true);
+            updateAdvanceUI();
+            syncApplyButtonState();
+        });
+
+        btnAa4x.setOnClickListener(v -> {
+            selectedAaMode = 2;
+            if (!swAntiAliasing.isChecked()) swAntiAliasing.setChecked(true);
+            updateAdvanceUI();
+            syncApplyButtonState();
+        });
+
+        updateAdvanceUI();
 
         try {
             Shizuku.addBinderReceivedListenerSticky(binderListener);
@@ -207,6 +258,65 @@ public class MainActivity extends AppCompatActivity {
                 startGamingLaunchAnimation();
             }
         });
+    }
+
+    private void updateAdvanceUI() {
+        // Shadow Switch Tint & Label
+        if (isShadowEnabled) {
+            swShadows.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#00E676")));
+            swShadows.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#1B5E20")));
+            tvShadowState.setText("Enabled");
+            tvShadowState.setTextColor(Color.parseColor("#00E676"));
+        } else {
+            swShadows.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#94A3B8")));
+            swShadows.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#1E293B")));
+            tvShadowState.setText("Default");
+            tvShadowState.setTextColor(Color.parseColor("#94A3B8"));
+        }
+
+        // Anti-Aliasing Switch Tint & Pills (Default | 2x | 4x)
+        boolean aaOn = selectedAaMode > 0;
+        if (aaOn) {
+            swAntiAliasing.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#00E676")));
+            swAntiAliasing.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#1B5E20")));
+            tvAaState.setText(selectedAaMode == 1 ? "Enabled (2x)" : "Enabled (4x)");
+            tvAaState.setTextColor(Color.parseColor("#00E676"));
+        } else {
+            swAntiAliasing.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#94A3B8")));
+            swAntiAliasing.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#1E293B")));
+            tvAaState.setText("Default");
+            tvAaState.setTextColor(Color.parseColor("#94A3B8"));
+        }
+
+        styleAaPill(btnAaDefault, selectedAaMode == 0);
+        styleAaPill(btnAa2x, selectedAaMode == 1);
+        styleAaPill(btnAa4x, selectedAaMode == 2);
+
+        String shadowLabel = isShadowEnabled ? "On" : "Default";
+        String aaLabel = selectedAaMode == 0 ? "Default" : (selectedAaMode == 1 ? "2x" : "4x");
+        tvAdvanceSummary.setText("Shadow: " + shadowLabel + " • Anti-Aliasing: " + aaLabel);
+    }
+
+    private void styleAaPill(TextView pill, boolean active) {
+        if (active) {
+            pill.setBackgroundResource(R.drawable.bg_pill_active);
+            pill.setTextColor(Color.parseColor("#090A0D"));
+        } else {
+            pill.setBackgroundResource(R.drawable.bg_pill_inactive);
+            pill.setTextColor(Color.parseColor("#CBD5E1"));
+        }
+    }
+
+    private void syncApplyButtonState() {
+        if (!lastAppliedSignature.isEmpty()) {
+            if (getCurrentSelectionSignature().equals(lastAppliedSignature)) {
+                isAppliedState = true;
+                btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
+                btnAction.setText("LAUNCH GAME");
+            } else {
+                resetActionButton();
+            }
+        }
     }
 
     @Override
@@ -259,6 +369,11 @@ public class MainActivity extends AppCompatActivity {
                     spGraphics.setSelection(0);
                     spFps.setSelection(2);
                     spStyle.setSelection(1);
+                    isShadowEnabled = false;
+                    selectedAaMode = 0;
+                    swShadows.setChecked(false);
+                    swAntiAliasing.setChecked(false);
+                    updateAdvanceUI();
                     resetActionButton();
                     Toast.makeText(this, "Game config reset to Default!", Toast.LENGTH_SHORT).show();
                 });
@@ -383,16 +498,17 @@ public class MainActivity extends AppCompatActivity {
 
         new Thread(() -> {
             try {
-                ConfigEngine.patchAndApplyLive(this, BGMI_PKG, selectedRes, gfx, fps, style, isModernAndroidMode);
+                ConfigEngine.patchAndApplyLive(this, BGMI_PKG, selectedRes, gfx, fps, style, isShadowEnabled, selectedAaMode, isModernAndroidMode);
                 runOnUiThread(() -> {
                     btnAction.setEnabled(true);
                     isAppliedState = true;
                     lastAppliedSignature = getCurrentSelectionSignature();
                     btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
                     btnAction.setText("LAUNCH GAME");
+                    String aaText = selectedAaMode == 0 ? "AA Default" : (selectedAaMode == 1 ? "AA 2x" : "AA 4x");
                     String summary = fpsLabels[spFps.getSelectedItemPosition()] + " • "
                             + gfxLabels[spGraphics.getSelectedItemPosition()] + " • "
-                            + selectedRes;
+                            + aaText;
                     showSuccessPopup(summary);
                 });
             } catch (Exception e) {
@@ -411,7 +527,9 @@ public class MainActivity extends AppCompatActivity {
                 + spResolution.getSelectedItemPosition() + "_"
                 + spGraphics.getSelectedItemPosition() + "_"
                 + spFps.getSelectedItemPosition() + "_"
-                + spStyle.getSelectedItemPosition();
+                + spStyle.getSelectedItemPosition() + "_"
+                + isShadowEnabled + "_"
+                + selectedAaMode;
     }
 
     private void resetActionButton() {
