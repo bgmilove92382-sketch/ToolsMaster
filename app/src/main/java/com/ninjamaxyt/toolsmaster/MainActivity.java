@@ -27,7 +27,6 @@ import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.Spinner;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
@@ -53,7 +52,6 @@ public class MainActivity extends AppCompatActivity {
     private boolean isAppliedState = false;
     private String lastAppliedSignature = "";
 
-    // Clean arrays (No extra text, ascending FPS, Default resolution first)
     private final String[] resLabels = {
             "Default", "640x480", "768x480", "800x600", "960x540",
             "1024x576", "1280x720", "1366x768", "1440x810", "1600x900", "1920x1080"
@@ -61,12 +59,12 @@ public class MainActivity extends AppCompatActivity {
     private final String[] gfxLabels = {
             "Super Smooth", "Smooth", "Balanced", "HD", "HDR"
     };
-    private final int[] gfxVals = {1, 2, 3, 4, 5}; // Super_Smooth=1, Smooth=2, Balanced=3, HD=4, HDR=5
+    private final int[] gfxVals = {1, 2, 3, 4, 5};
 
     private final String[] fpsLabels = {
             "30 FPS", "40 FPS", "60 FPS", "90 FPS", "120 FPS"
     };
-    private final int[] fpsVals = {4, 5, 6, 7, 8}; // High_30=4, Ultra_40=5, Extreme_60=6, 90=7, 120=8
+    private final int[] fpsVals = {4, 5, 6, 7, 8};
 
     private final String[] styleLabels = {
             "Classic", "Colorful", "Realistic", "Soft", "Movie"
@@ -108,17 +106,14 @@ public class MainActivity extends AppCompatActivity {
         spStyle = findViewById(R.id.spStyle);
         btnAction = findViewById(R.id.btnAction);
 
-        // Load real BGMI icon if installed
         ImageView ivLogo = findViewById(R.id.ivBgmiLogo);
         try {
             Drawable icon = getPackageManager().getApplicationIcon(BGMI_PKG);
             ivLogo.setImageDrawable(icon);
         } catch (Exception ignored) {}
 
-        // Device Info
         tvDeviceInfo.setText("Device: " + Build.MANUFACTURER.toUpperCase() + " " + Build.MODEL + " (Android " + Build.VERSION.RELEASE + ")");
 
-        // Auto-select Android 6-10 vs 11-17
         isModernAndroidMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
         updateAndroidModeUI();
 
@@ -134,13 +129,12 @@ public class MainActivity extends AppCompatActivity {
             updateAndroidModeUI();
         });
 
-        // Setup Spinners
         setupSpinner(spResolution, resLabels);
         setupSpinner(spGraphics, gfxLabels);
         setupSpinner(spFps, fpsLabels);
         setupSpinner(spStyle, styleLabels);
-        spFps.setSelection(2); // Default 60 FPS
-        spStyle.setSelection(1); // Default Colorful
+        spFps.setSelection(2);
+        spStyle.setSelection(1);
 
         AdapterView.OnItemSelectedListener smartStateListener = new AdapterView.OnItemSelectedListener() {
             @Override
@@ -155,26 +149,7 @@ public class MainActivity extends AppCompatActivity {
                     }
                 }
             }
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        };
-        spResolution.setOnItemSelectedListener(smartStateListener);
-        spGraphics.setOnItemSelectedListener(smartStateListener);
-        spFps.setOnItemSelectedListener(smartStateListener);
-        spStyle.setOnItemSelectedListener(smartStateListener);
-        AdapterView.OnItemSelectedListener smartStateListener = new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                if (!lastAppliedSignature.isEmpty()) {
-                    if (getCurrentSelectionSignature().equals(lastAppliedSignature)) {
-                        isAppliedState = true;
-                        btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
-                        btnAction.setText("LAUNCH GAME");
-                    } else {
-                        resetActionButton();
-                    }
-                }
-            }
+
             @Override
             public void onNothingSelected(AdapterView<?> parent) {}
         };
@@ -183,13 +158,11 @@ public class MainActivity extends AppCompatActivity {
         spFps.setOnItemSelectedListener(smartStateListener);
         spStyle.setOnItemSelectedListener(smartStateListener);
 
-        // Shizuku listeners
         try {
             Shizuku.addBinderReceivedListenerSticky(binderListener);
             Shizuku.addRequestPermissionResultListener(shizukuPermListener);
         } catch (Throwable ignored) {}
 
-        // Smart Shizuku Toggle Click
         swShizuku.setOnClickListener(v -> {
             refreshShizukuToggleState();
             if (!isShizukuRunning()) {
@@ -203,10 +176,8 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Screen 1: BGMI Tap -> Circle Animation -> Package Check
         findViewById(R.id.cardBgmiSelect).setOnClickListener(v -> startGatewayTransition());
 
-        // Dynamic Apply / Launch Button
         btnAction.setOnClickListener(v -> {
             if (!isAppliedState) {
                 handleApplySettings();
