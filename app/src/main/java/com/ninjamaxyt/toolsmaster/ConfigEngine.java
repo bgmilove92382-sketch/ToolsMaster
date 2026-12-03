@@ -22,44 +22,45 @@ public class ConfigEngine {
     private static final Map<String, String> RES_QUALITY_MAP = new HashMap<>();
     private static final Map<String, String> RES_CVAR_MAP = new HashMap<>();
 
-    // Verified BGMI 4.7+ UserCustom.ini Hex CVars (XOR 0x79)
-    // r.UserShadowSwitch=1 (Enable) / 0 (Disable)
-    private static final String CVAR_SHADOW_ENABLE  = "+CVars=0B572C0A1C0B2A11181D160E2A0E100D1A114448";
-    // r.UserMSAASetting=1 & r.UserMSAAValue=2 / 4
-    private static final String CVAR_MSAA_SETTING_ON = "+CVars=0B572C0A1C0B342A38382A1C0D0D10171E4448";
-    private static final String CVAR_MSAA_VAL_2X     = "+CVars=0B572C0A1C0B342A38382F18150C1C444B";
-    private static final String CVAR_MSAA_VAL_4X     = "+CVars=0B572C0A1C0B342A38382F18150C1C444D";
-
     static {
         RES_QUALITY_MAP.put("640x480", "50");
-        RES_CVAR_MAP.put("640x480", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574F49");
+        RES_CVAR_MAP.put("640x480", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.60"));
 
         RES_QUALITY_MAP.put("768x480", "60");
-        RES_CVAR_MAP.put("768x480", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574F4C");
+        RES_CVAR_MAP.put("768x480", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.65"));
 
         RES_QUALITY_MAP.put("800x600", "70");
-        RES_CVAR_MAP.put("800x600", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574E49");
+        RES_CVAR_MAP.put("800x600", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.70"));
 
         RES_QUALITY_MAP.put("960x540", "80");
-        RES_CVAR_MAP.put("960x540", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574E4C");
+        RES_CVAR_MAP.put("960x540", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.75"));
 
         RES_QUALITY_MAP.put("1024x576", "90");
-        RES_CVAR_MAP.put("1024x576", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574149");
+        RES_CVAR_MAP.put("1024x576", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.80"));
 
         RES_QUALITY_MAP.put("1280x720", "100");
         RES_CVAR_MAP.put("1280x720", "");
 
         RES_QUALITY_MAP.put("1366x768", "105");
-        RES_CVAR_MAP.put("1366x768", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B444857484C");
+        RES_CVAR_MAP.put("1366x768", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=1.15"));
 
         RES_QUALITY_MAP.put("1440x810", "110");
-        RES_CVAR_MAP.put("1440x810", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4448574A49");
+        RES_CVAR_MAP.put("1440x810", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=1.30"));
 
         RES_QUALITY_MAP.put("1600x900", "115");
-        RES_CVAR_MAP.put("1600x900", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4448574A4C");
+        RES_CVAR_MAP.put("1600x900", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=1.35"));
 
         RES_QUALITY_MAP.put("1920x1080", "120");
-        RES_CVAR_MAP.put("1920x1080", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4448574D49");
+        RES_CVAR_MAP.put("1920x1080", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=1.40"));
+    }
+
+    private static String encodeCvar(String plain) {
+        StringBuilder sb = new StringBuilder();
+        byte[] bytes = plain.getBytes(StandardCharsets.US_ASCII);
+        for (byte b : bytes) {
+            sb.append(String.format("%02X", (b ^ 0x79) & 0xFF));
+        }
+        return sb.toString();
     }
 
     // aaMode: 0 = Default, 1 = 2x, 2 = 4x
@@ -101,10 +102,6 @@ public class ConfigEngine {
                 ? readFileBytes(localGus)
                 : readAssetBytes(ctx, "GameUserSettings.ini");
 
-        byte[] ucBytes = localUserCustom.exists() && localUserCustom.length() > 20
-                ? readFileBytes(localUserCustom)
-                : readAssetBytes(ctx, "UserCustom.ini");
-
         patchSavIntPropertyDynamic(savBytes, "BattleFPS", fps);
         patchSavIntPropertyDynamic(savBytes, "BattleRenderQuality", gfx);
         patchSavIntPropertyDynamic(savBytes, "LobbyRenderQuality", gfx);
@@ -125,7 +122,11 @@ public class ConfigEngine {
                 writeBytes(localGus, gusText.getBytes(StandardCharsets.UTF_8));
             }
 
-            String ucText = new String(ucBytes, StandardCharsets.UTF_8);
+            // Use existing live UserCustom.ini if present, otherwise clean minimal header (avoid bloated potato asset)
+            String ucText = (localUserCustom.exists() && localUserCustom.length() > 10)
+                    ? new String(readFileBytes(localUserCustom), StandardCharsets.UTF_8)
+                    : "[UserCustom DeviceProfile]\n";
+
             if (applyResolution) {
                 ucText = updateUserCustomResolutionCvar(ucText, RES_CVAR_MAP.get(resolution));
             }
@@ -182,7 +183,6 @@ public class ConfigEngine {
     private static void patchSavIntPropertyDynamic(byte[] data, String propName, int newValue) {
         byte[] key = (propName + "\0").getBytes(StandardCharsets.US_ASCII);
         byte[] typeTag = "IntProperty\0".getBytes(StandardCharsets.US_ASCII);
-        byte[] exactHeader = new byte[]{0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
         for (int i = 0; i < data.length - key.length - 30; i++) {
             if (matchesAt(data, i, key)) {
@@ -190,9 +190,7 @@ public class ConfigEngine {
                 for (int j = i + key.length; j < searchLimit; j++) {
                     if (matchesAt(data, j, typeTag)) {
                         int afterType = j + typeTag.length;
-                        if (afterType + 13 <= data.length && matchesAt(data, afterType, exactHeader)) {
-                            ByteBuffer.wrap(data, afterType + 9, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(newValue);
-                        } else if (afterType + 13 <= data.length) {
+                        if (afterType + 13 <= data.length) {
                             ByteBuffer.wrap(data, afterType + 9, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(newValue);
                         }
                         break;
@@ -233,18 +231,34 @@ public class ConfigEngine {
     }
 
     private static String updateUserCustomAdvanceCvars(String ucText, boolean shadowEnable, int aaMode) {
-        // Clean existing UserShadowSwitch & UserMSAA CVars first
-        ucText = ucText.replaceAll("(?m)^\\+CVars=0B572C0A1C0B2A11181D160E2A0E100D1A11.*\r?\n?", "");
-        ucText = ucText.replaceAll("(?m)^\\+CVars=0B572C0A1C0B342A3838.*\r?\n?", "");
+        // Remove all previous shadow & MSAA CVars anywhere in UserCustom.ini so nothing overrides them
+        String[] prefixes = new String[]{
+                encodeCvar("r.UserShadowSwitch="),
+                encodeCvar("r.ShadowQuality="),
+                encodeCvar("r.UserMSAASetting="),
+                encodeCvar("r.UserMSAAValue="),
+                encodeCvar("r.MSAACount="),
+                encodeCvar("r.MobileMSAA=")
+        };
+        for (String p : prefixes) {
+            ucText = ucText.replaceAll("(?m)^\\+CVars=" + p + ".*\r?\n?", "");
+        }
 
         StringBuilder block = new StringBuilder();
         if (shadowEnable) {
-            block.append(CVAR_SHADOW_ENABLE).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.UserShadowSwitch=1")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.ShadowQuality=2")).append("\n");
         }
         if (aaMode == 1) {
-            block.append(CVAR_MSAA_SETTING_ON).append("\n").append(CVAR_MSAA_VAL_2X).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.UserMSAASetting=1")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.UserMSAAValue=2")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.MSAACount=2.0")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.MobileMSAA=2.0")).append("\n");
         } else if (aaMode == 2) {
-            block.append(CVAR_MSAA_SETTING_ON).append("\n").append(CVAR_MSAA_VAL_4X).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.UserMSAASetting=1")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.UserMSAAValue=4")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.MSAACount=4.0")).append("\n");
+            block.append("+CVars=").append(encodeCvar("r.MobileMSAA=4.0")).append("\n");
         }
 
         if (block.length() == 0) {
