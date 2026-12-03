@@ -315,46 +315,79 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 2.5 SECOND GAMING LAUNCH OVERLAY -->
+    <!-- SUCCESSFUL APPLIED POPUP OVERLAY -->
+    <FrameLayout
+        android:id="@+id/successPopupOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B3050608"
+        android:visibility="gone"
+        android:clickable="true"
+        android:focusable="true">
+
+        <LinearLayout
+            android:id="@+id/cardSuccessPopup"
+            android:layout_width="290dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_success_popup"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:background="@drawable/bg_circle_fill"
+                android:gravity="center"
+                android:text="✓"
+                android:textColor="#090A0D"
+                android:textSize="30sp"
+                android:textStyle="bold"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="SUCCESSFUL APPLIED"
+                android:textColor="#76FF03"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.05"/>
+
+            <TextView
+                android:id="@+id/tvSuccessDetails"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="60 FPS • Super Smooth • Default"
+                android:textColor="#E2E8F0"
+                android:textSize="13sp"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Ready to Launch BGMI"
+                android:textColor="#94A3B8"
+                android:textSize="11sp"/>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- ROG X-MODE GAMING LAUNCH ANIMATION OVERLAY -->
     <FrameLayout
         android:id="@+id/launchOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#F2090A0D"
-        android:visibility="gone">
+        android:visibility="gone"
+        android:clickable="true"
+        android:focusable="true">
 
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ProgressBar
-                android:id="@+id/pbLaunch"
-                style="?android:attr/progressBarStyleLarge"
-                android:layout_width="86dp"
-                android:layout_height="86dp"
-                android:indeterminateTint="#76FF03"/>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:text="OPTIMIZING &amp; LAUNCHING BGMI"
-                android:textColor="#76FF03"
-                android:textSize="16sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06"/>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:text="Applying Live Engine Config..."
-                android:textColor="#94A3B8"
-                android:textSize="12sp"/>
-        </LinearLayout>
+        <com.ninjamaxyt.toolsmaster.RogLaunchView
+            android:id="@+id/rogLaunchView"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"/>
     </FrameLayout>
 
 </FrameLayout>

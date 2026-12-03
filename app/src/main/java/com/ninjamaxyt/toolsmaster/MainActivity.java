@@ -5,6 +5,7 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ObjectAnimator;
 import android.animation.PropertyValuesHolder;
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -39,7 +40,9 @@ public class MainActivity extends AppCompatActivity {
     private static final String BGMI_PKG = "com.pubg.imobile";
     private static final int SHIZUKU_REQ_CODE = 1001;
 
-    private View gatewayContainer, dashboardContainer, circleRevealView, launchOverlay, shizukuRow;
+    private View gatewayContainer, dashboardContainer, circleRevealView, launchOverlay, shizukuRow, successPopupOverlay, cardSuccessPopup;
+    private RogLaunchView rogLaunchView;
+    private TextView tvSuccessDetails;
     private TextView tvDeviceInfo, tvShizukuSub, btnModeLegacy, btnModeModern;
     private SwitchCompat swShizuku;
     private Spinner spResolution, spGraphics, spFps, spStyle;
@@ -85,6 +88,10 @@ public class MainActivity extends AppCompatActivity {
         dashboardContainer = findViewById(R.id.dashboardContainer);
         circleRevealView = findViewById(R.id.circleRevealView);
         launchOverlay = findViewById(R.id.launchOverlay);
+        rogLaunchView = findViewById(R.id.rogLaunchView);
+        successPopupOverlay = findViewById(R.id.successPopupOverlay);
+        cardSuccessPopup = findViewById(R.id.cardSuccessPopup);
+        tvSuccessDetails = findViewById(R.id.tvSuccessDetails);
         shizukuRow = findViewById(R.id.shizukuRow);
 
         tvDeviceInfo = findViewById(R.id.tvDeviceInfo);
@@ -290,6 +297,10 @@ public class MainActivity extends AppCompatActivity {
                     isAppliedState = true;
                     btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
                     btnAction.setText("LAUNCH GAME");
+                    String summary = fpsLabels[spFps.getSelectedItemPosition()] + " • "
+                            + gfxLabels[spGraphics.getSelectedItemPosition()] + " • "
+                            + selectedRes;
+                    showSuccessPopup(summary);
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
@@ -308,20 +319,55 @@ public class MainActivity extends AppCompatActivity {
         btnAction.setText("APPLY SETTINGS TO GAME");
     }
 
-    private void startGamingLaunchAnimation() {
-        launchOverlay.setVisibility(View.VISIBLE);
-        launchOverlay.setAlpha(0f);
-        launchOverlay.animate().alpha(1f).setDuration(300).start();
+    private void showSuccessPopup(String summary) {
+        tvSuccessDetails.setText(summary);
+        successPopupOverlay.setVisibility(View.VISIBLE);
+        successPopupOverlay.setAlpha(0f);
+        cardSuccessPopup.setScaleX(0.75f);
+        cardSuccessPopup.setScaleY(0.75f);
+
+        successPopupOverlay.animate().alpha(1f).setDuration(200).start();
+        cardSuccessPopup.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(280)
+                .setInterpolator(new AccelerateDecelerateInterpolator())
+                .start();
 
         new Handler(Looper.getMainLooper()).postDelayed(() -> {
-            launchOverlay.setVisibility(View.GONE);
-            Intent launch = getPackageManager().getLaunchIntentForPackage(BGMI_PKG);
-            if (launch != null) {
-                startActivity(launch);
-            } else {
-                showAlert("Failed: Game Not Installed", "BGMI could not be launched.");
+            successPopupOverlay.animate().alpha(0f).setDuration(220).withEndAction(() -> {
+                successPopupOverlay.setVisibility(View.GONE);
+            }).start();
+        }, 1600);
+    }
+
+    private void startGamingLaunchAnimation() {
+        launchOverlay.setVisibility(View.VISIBLE);
+        launchOverlay.setAlpha(1f);
+        rogLaunchView.setProgress(0f);
+
+        ValueAnimator rogAnim = ValueAnimator.ofFloat(0f, 1f);
+        rogAnim.setDuration(2600);
+        rogAnim.setInterpolator(new AccelerateDecelerateInterpolator());
+        rogAnim.addUpdateListener(animation -> {
+            float val = (float) animation.getAnimatedValue();
+            rogLaunchView.setProgress(val);
+        });
+        rogAnim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                Intent launch = getPackageManager().getLaunchIntentForPackage(BGMI_PKG);
+                if (launch != null) {
+                    startActivity(launch);
+                } else {
+                    showAlert("Failed: Game Not Installed", "BGMI could not be launched.");
+                }
+                new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                    launchOverlay.setVisibility(View.GONE);
+                }, 400);
             }
-        }, 2500);
+        });
+        rogAnim.start();
     }
 
     private boolean checkLegacyStoragePermission() {
