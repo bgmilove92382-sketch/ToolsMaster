@@ -12,10 +12,47 @@ import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 
 import rikka.shizuku.Shizuku;
 
 public class ConfigEngine {
+
+    private static final Map<String, String> RES_QUALITY_MAP = new HashMap<>();
+    private static final Map<String, String> RES_CVAR_MAP = new HashMap<>();
+
+    static {
+        RES_QUALITY_MAP.put("640x480", "50");
+        RES_CVAR_MAP.put("640x480", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574F49");
+
+        RES_QUALITY_MAP.put("768x480", "60");
+        RES_CVAR_MAP.put("768x480", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574F4C");
+
+        RES_QUALITY_MAP.put("800x600", "70");
+        RES_CVAR_MAP.put("800x600", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574E49");
+
+        RES_QUALITY_MAP.put("960x540", "80");
+        RES_CVAR_MAP.put("960x540", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574E4C");
+
+        RES_QUALITY_MAP.put("1024x576", "90");
+        RES_CVAR_MAP.put("1024x576", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4449574149");
+
+        RES_QUALITY_MAP.put("1280x720", "100");
+        RES_CVAR_MAP.put("1280x720", "");
+
+        RES_QUALITY_MAP.put("1366x768", "105");
+        RES_CVAR_MAP.put("1366x768", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B444857484C");
+
+        RES_QUALITY_MAP.put("1440x810", "110");
+        RES_CVAR_MAP.put("1440x810", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4448574A49");
+
+        RES_QUALITY_MAP.put("1600x900", "115");
+        RES_CVAR_MAP.put("1600x900", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4448574A4C");
+
+        RES_QUALITY_MAP.put("1920x1080", "120");
+        RES_CVAR_MAP.put("1920x1080", "+CVars=0B5734161B10151C3A16170D1C170D2A1A18151C3F181A0D160B4448574D49");
+    }
 
     public static void patchAndApplyLive(Context ctx, String pkg, String resolution, int gfx, int fps, int style, boolean useShizuku) throws Exception {
         String baseGameDir = Environment.getExternalStorageDirectory().getAbsolutePath()
@@ -29,19 +66,23 @@ public class ConfigEngine {
 
         File localSav = new File(workDir, "Active.sav");
         File localGus = new File(workDir, "GameUserSettings.ini");
+        File localUserCustom = new File(workDir, "UserCustom.ini");
 
-        // Step 1: Pull existing live game files from device (or fallback to assets if game never opened)
+        // 1. Pull live game files from device
         if (useShizuku) {
             String pullCmd = "mkdir -p '" + workDir.getAbsolutePath() + "' && "
                     + "(cp -f '" + targetSav + "/Active.sav' '" + localSav.getAbsolutePath() + "' 2>/dev/null || true) && "
                     + "(cp -f '" + targetCfg + "/GameUserSettings.ini' '" + localGus.getAbsolutePath() + "' 2>/dev/null || true) && "
+                    + "(cp -f '" + targetCfg + "/UserCustom.ini' '" + localUserCustom.getAbsolutePath() + "' 2>/dev/null || true) && "
                     + "chmod -R 777 '" + workDir.getAbsolutePath() + "'";
             runShizukuShell(pullCmd);
         } else {
             File extSav = new File(targetSav, "Active.sav");
             File extGus = new File(targetCfg, "GameUserSettings.ini");
+            File extUc = new File(targetCfg, "UserCustom.ini");
             if (extSav.exists()) copyFile(extSav, localSav);
             if (extGus.exists()) copyFile(extGus, localGus);
+            if (extUc.exists()) copyFile(extUc, localUserCustom);
         }
 
         byte[] savBytes = localSav.exists() && localSav.length() > 100
@@ -52,28 +93,33 @@ public class ConfigEngine {
                 ? readFileBytes(localGus)
                 : readAssetBytes(ctx, "GameUserSettings.ini");
 
-        // Step 2: Live in-place binary patch on Active.sav
-        patchSavIntProperty(savBytes, "BattleFPS", fps);
-        patchSavIntProperty(savBytes, "BattleRenderQuality", gfx);
-        patchSavIntProperty(savBytes, "LobbyRenderQuality", gfx);
-        patchSavIntProperty(savBytes, "BattleStyle", style);
+        byte[] ucBytes = localUserCustom.exists() && localUserCustom.length() > 20
+                ? readFileBytes(localUserCustom)
+                : readAssetBytes(ctx, "UserCustom.ini");
+
+        // 2. Patch Active.sav using dynamic IntProperty offset finder
+        patchSavIntPropertyDynamic(savBytes, "BattleFPS", fps);
+        patchSavIntPropertyDynamic(savBytes, "BattleRenderQuality", gfx);
+        patchSavIntPropertyDynamic(savBytes, "LobbyRenderQuality", gfx);
+        patchSavIntPropertyDynamic(savBytes, "BattleStyle", style);
         writeBytes(localSav, savBytes);
 
-        // Step 3: Resolution patch ONLY if not "Default"
-        boolean applyResolution = resolution != null && !resolution.equalsIgnoreCase("Default") && resolution.contains("x");
+        // 3. Patch Resolution ONLY when not "Default"
+        boolean applyResolution = resolution != null && RES_QUALITY_MAP.containsKey(resolution);
         if (applyResolution) {
-            String[] parts = resolution.split("x");
-            int w = Integer.parseInt(parts[0].trim());
-            int h = Integer.parseInt(parts[1].trim());
-            String iniText = new String(gusBytes, StandardCharsets.UTF_8);
-            iniText = upsertIniKey(iniText, "ResolutionSizeX", String.valueOf(w));
-            iniText = upsertIniKey(iniText, "ResolutionSizeY", String.valueOf(h));
-            iniText = upsertIniKey(iniText, "LastUserConfirmedResolutionSizeX", String.valueOf(w));
-            iniText = upsertIniKey(iniText, "LastUserConfirmedResolutionSizeY", String.valueOf(h));
-            writeBytes(localGus, iniText.getBytes(StandardCharsets.UTF_8));
+            String resQuality = RES_QUALITY_MAP.get(resolution);
+            String cvarLine = RES_CVAR_MAP.get(resolution);
+
+            String gusText = new String(gusBytes, StandardCharsets.UTF_8);
+            gusText = upsertIniKey(gusText, "[ScalabilityGroups]", "sg.ResolutionQuality", resQuality);
+            writeBytes(localGus, gusText.getBytes(StandardCharsets.UTF_8));
+
+            String ucText = new String(ucBytes, StandardCharsets.UTF_8);
+            ucText = updateUserCustomResolutionCvar(ucText, cvarLine);
+            writeBytes(localUserCustom, ucText.getBytes(StandardCharsets.UTF_8));
         }
 
-        // Step 4: Write patched files back to BGMI directory
+        // 4. Push patched files back to BGMI directory
         if (useShizuku) {
             StringBuilder pushCmd = new StringBuilder();
             pushCmd.append("mkdir -p '").append(targetSav).append("' '").append(targetCfg).append("' && ");
@@ -81,7 +127,8 @@ public class ConfigEngine {
             pushCmd.append("chmod 660 '").append(targetSav).append("/Active.sav'");
             if (applyResolution) {
                 pushCmd.append(" && cp -f '").append(localGus.getAbsolutePath()).append("' '").append(targetCfg).append("/GameUserSettings.ini'");
-                pushCmd.append(" && chmod 660 '").append(targetCfg).append("/GameUserSettings.ini'");
+                pushCmd.append(" && cp -f '").append(localUserCustom.getAbsolutePath()).append("' '").append(targetCfg).append("/UserCustom.ini'");
+                pushCmd.append(" && chmod 660 '").append(targetCfg).append("/GameUserSettings.ini' '").append(targetCfg).append("/UserCustom.ini'");
             }
             runShizukuShell(pushCmd.toString());
         } else {
@@ -90,23 +137,36 @@ public class ConfigEngine {
             if (applyResolution) {
                 new File(targetCfg).mkdirs();
                 copyFile(localGus, new File(targetCfg, "GameUserSettings.ini"));
+                copyFile(localUserCustom, new File(targetCfg, "UserCustom.ini"));
             }
         }
     }
 
-    private static void patchSavIntProperty(byte[] data, String propName, int newValue) {
+    private static void patchSavIntPropertyDynamic(byte[] data, String propName, int newValue) {
         byte[] key = (propName + "\0").getBytes(StandardCharsets.US_ASCII);
         byte[] typeTag = "IntProperty\0".getBytes(StandardCharsets.US_ASCII);
 
-        for (int i = 0; i < data.length - key.length - 32; i++) {
+        for (int i = 0; i < data.length - key.length - 36; i++) {
             if (matchesAt(data, i, key)) {
-                int searchLimit = Math.min(data.length - typeTag.length - 16, i + key.length + 12);
+                int searchLimit = Math.min(data.length - typeTag.length - 20, i + key.length + 16);
                 for (int j = i + key.length; j < searchLimit; j++) {
                     if (matchesAt(data, j, typeTag)) {
-                        int valOffset = j + typeTag.length + 13;
-                        if (valOffset + 4 <= data.length) {
-                            ByteBuffer bb = ByteBuffer.wrap(data, valOffset, 4).order(ByteOrder.LITTLE_ENDIAN);
-                            bb.putInt(newValue);
+                        int afterType = j + typeTag.length;
+                        // UE4 IntProperty header has 8-byte size (=4) + 1-byte null separator = 9 bytes, or +4 array index = 13 bytes
+                        int[] candidateOffsets = {9, 13, 8, 12};
+                        boolean patched = false;
+                        for (int off : candidateOffsets) {
+                            if (afterType + off + 4 <= data.length) {
+                                int existing = ByteBuffer.wrap(data, afterType + off, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
+                                if (existing >= 0 && existing <= 15) {
+                                    ByteBuffer.wrap(data, afterType + off, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(newValue);
+                                    patched = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!patched && afterType + 9 + 4 <= data.length) {
+                            ByteBuffer.wrap(data, afterType + 9, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(newValue);
                         }
                         break;
                     }
@@ -122,16 +182,28 @@ public class ConfigEngine {
         return true;
     }
 
-    private static String upsertIniKey(String ini, String key, String value) {
-        String regex = "(?m)^" + key + "=.*$";
+    private static String upsertIniKey(String ini, String section, String key, String value) {
+        String regex = "(?m)^" + java.util.regex.Pattern.quote(key) + "=.*$";
         String replacement = key + "=" + value;
         if (ini.matches("(?s).*" + regex + ".*")) {
             return ini.replaceAll(regex, replacement);
         }
-        if (ini.contains("[/Script/Engine.GameUserSettings]")) {
-            return ini.replace("[/Script/Engine.GameUserSettings]", "[/Script/Engine.GameUserSettings]\n" + replacement);
+        if (ini.contains(section)) {
+            return ini.replace(section, section + "\n" + replacement);
         }
-        return ini + "\n[/Script/Engine.GameUserSettings]\n" + replacement + "\n";
+        return ini + "\n" + section + "\n" + replacement + "\n";
+    }
+
+    private static String updateUserCustomResolutionCvar(String ucText, String newCvarLine) {
+        // Remove any previous resolution scale CVar (prefix 0B5734161B10151C3A16170D1C170D2A)
+        ucText = ucText.replaceAll("(?m)^\\+CVars=0B5734161B10151C3A16170D1C170D2A.*\r?\n?", "");
+        if (newCvarLine == null || newCvarLine.isEmpty()) {
+            return ucText;
+        }
+        if (ucText.contains("[UserCustom DeviceProfile]")) {
+            return ucText.replace("[UserCustom DeviceProfile]", "[UserCustom DeviceProfile]\n" + newCvarLine);
+        }
+        return ucText + "\n[UserCustom DeviceProfile]\n" + newCvarLine + "\n";
     }
 
     private static void runShizukuShell(String command) throws Exception {

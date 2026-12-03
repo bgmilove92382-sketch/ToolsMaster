@@ -59,12 +59,12 @@ public class MainActivity extends AppCompatActivity {
     private final String[] gfxLabels = {
             "Super Smooth", "Smooth", "Balanced", "HD", "HDR"
     };
-    private final int[] gfxVals = {0, 1, 2, 3, 4};
+    private final int[] gfxVals = {1, 2, 3, 4, 5}; // Super_Smooth=1, Smooth=2, Balanced=3, HD=4, HDR=5
 
     private final String[] fpsLabels = {
             "30 FPS", "40 FPS", "60 FPS", "90 FPS", "120 FPS"
     };
-    private final int[] fpsVals = {3, 4, 6, 7, 8};
+    private final int[] fpsVals = {4, 5, 6, 7, 8}; // High_30=4, Ultra_40=5, Extreme_60=6, 90=7, 120=8
 
     private final String[] styleLabels = {
             "Classic", "Colorful", "Realistic", "Soft", "Movie"
