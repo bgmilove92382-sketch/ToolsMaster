@@ -18,14 +18,11 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.StatFs;
 import android.provider.Settings;
 import android.view.View;
 import android.view.animation.AccelerateDecelerateInterpolator;
-import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.ImageView;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -33,6 +30,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+
+import java.util.Locale;
 
 import rikka.shizuku.Shizuku;
 
@@ -44,21 +43,26 @@ public class MainActivity extends AppCompatActivity {
     private static final int SHIZUKU_REQ_CODE = 1001;
 
     private View gatewayContainer, dashboardContainer, circleRevealView, launchOverlay, shizukuRow, successPopupOverlay, cardSuccessPopup, supportPopupOverlay, advancePopupOverlay;
+    private View btnModeLegacy, btnModeModern, btnAction, gaugeRingContainer;
     private RogLaunchView rogLaunchView;
     private TextView tvSuccessDetails, tvAdvanceSummary, tvShadowState, tvAaState;
-    private TextView tvDeviceInfo, tvShizukuSub, btnModeLegacy, btnModeModern;
+    private TextView tvDeviceModel, tvAndroidVer, tvStorageFree, tvShizukuSub, tvModeLegacy, tvModeModern;
+    private TextView tvHeroStatusTitle, tvHeroStatusSub, tvActionBtnText;
+    private TextView tvValResolution, tvValGraphics, tvValFps, tvValStyle;
     private TextView btnAaDefault, btnAa2x, btnAa4x;
     private SwitchCompat swShizuku, swShadows, swAntiAliasing;
-    private Spinner spResolution, spGraphics, spFps, spStyle;
-    private Button btnAction;
 
     private boolean isModernAndroidMode = true;
     private boolean isAppliedState = false;
     private String lastAppliedSignature = "";
 
-    // Advance Graphics State: shadowEnabled (false=Default, true=Enable), aaMode (0=Default, 1=2x, 2=4x)
+    private int idxResolution = 0;
+    private int idxGraphics = 0;
+    private int idxFps = 2; // 60 FPS
+    private int idxStyle = 1; // Colorful
+
     private boolean isShadowEnabled = false;
-    private int selectedAaMode = 0;
+    private int selectedAaMode = 0; // 0 = Default, 1 = 2x, 2 = 4x
 
     private final String[] resLabels = {
             "Default", "640x480", "768x480", "800x600", "960x540",
@@ -101,16 +105,33 @@ public class MainActivity extends AppCompatActivity {
         cardSuccessPopup = findViewById(R.id.cardSuccessPopup);
         supportPopupOverlay = findViewById(R.id.supportPopupOverlay);
         advancePopupOverlay = findViewById(R.id.advancePopupOverlay);
+        gaugeRingContainer = findViewById(R.id.gaugeRingContainer);
+
         tvSuccessDetails = findViewById(R.id.tvSuccessDetails);
         tvAdvanceSummary = findViewById(R.id.tvAdvanceSummary);
         tvShadowState = findViewById(R.id.tvShadowState);
         tvAaState = findViewById(R.id.tvAaState);
         shizukuRow = findViewById(R.id.shizukuRow);
 
-        tvDeviceInfo = findViewById(R.id.tvDeviceInfo);
+        tvDeviceModel = findViewById(R.id.tvDeviceModel);
+        tvAndroidVer = findViewById(R.id.tvAndroidVer);
+        tvStorageFree = findViewById(R.id.tvStorageFree);
         tvShizukuSub = findViewById(R.id.tvShizukuSub);
+
+        tvHeroStatusTitle = findViewById(R.id.tvHeroStatusTitle);
+        tvHeroStatusSub = findViewById(R.id.tvHeroStatusSub);
+        tvActionBtnText = findViewById(R.id.tvActionBtnText);
+
+        tvValResolution = findViewById(R.id.tvValResolution);
+        tvValGraphics = findViewById(R.id.tvValGraphics);
+        tvValFps = findViewById(R.id.tvValFps);
+        tvValStyle = findViewById(R.id.tvValStyle);
+
         btnModeLegacy = findViewById(R.id.btnModeLegacy);
         btnModeModern = findViewById(R.id.btnModeModern);
+        tvModeLegacy = findViewById(R.id.tvModeLegacy);
+        tvModeModern = findViewById(R.id.tvModeModern);
+
         swShizuku = findViewById(R.id.swShizuku);
         swShadows = findViewById(R.id.swShadows);
         swAntiAliasing = findViewById(R.id.swAntiAliasing);
@@ -118,11 +139,6 @@ public class MainActivity extends AppCompatActivity {
         btnAaDefault = findViewById(R.id.btnAaDefault);
         btnAa2x = findViewById(R.id.btnAa2x);
         btnAa4x = findViewById(R.id.btnAa4x);
-
-        spResolution = findViewById(R.id.spResolution);
-        spGraphics = findViewById(R.id.spGraphics);
-        spFps = findViewById(R.id.spFps);
-        spStyle = findViewById(R.id.spStyle);
         btnAction = findViewById(R.id.btnAction);
 
         ImageView ivLogo = findViewById(R.id.ivBgmiLogo);
@@ -131,7 +147,8 @@ public class MainActivity extends AppCompatActivity {
             ivLogo.setImageDrawable(icon);
         } catch (Exception ignored) {}
 
-        tvDeviceInfo.setText("Device: " + Build.MANUFACTURER.toUpperCase() + " " + Build.MODEL + " (Android " + Build.VERSION.RELEASE + ")");
+        populateDeviceSpecs();
+        updateGridLabels();
 
         isModernAndroidMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
         updateAndroidModeUI();
@@ -148,29 +165,36 @@ public class MainActivity extends AppCompatActivity {
             updateAndroidModeUI();
         });
 
-        setupSpinner(spResolution, resLabels);
-        setupSpinner(spGraphics, gfxLabels);
-        setupSpinner(spFps, fpsLabels);
-        setupSpinner(spStyle, styleLabels);
-        spFps.setSelection(2);
-        spStyle.setSelection(1);
+        // 2x2 Grid Card Click Listeners
+        findViewById(R.id.cardResolution).setOnClickListener(v -> showOptionPicker("Select Resolution", resLabels, idxResolution, which -> {
+            idxResolution = which;
+            updateGridLabels();
+            syncApplyButtonState();
+        }));
 
-        AdapterView.OnItemSelectedListener smartStateListener = new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
-                syncApplyButtonState();
-            }
+        findViewById(R.id.cardGraphics).setOnClickListener(v -> showOptionPicker("Select Graphics Quality", gfxLabels, idxGraphics, which -> {
+            idxGraphics = which;
+            updateGridLabels();
+            syncApplyButtonState();
+        }));
 
-            @Override
-            public void onNothingSelected(AdapterView<?> parent) {}
-        };
-        spResolution.setOnItemSelectedListener(smartStateListener);
-        spGraphics.setOnItemSelectedListener(smartStateListener);
-        spFps.setOnItemSelectedListener(smartStateListener);
-        spStyle.setOnItemSelectedListener(smartStateListener);
+        findViewById(R.id.cardFps).setOnClickListener(v -> showOptionPicker("Select Frame Rate", fpsLabels, idxFps, which -> {
+            idxFps = which;
+            updateGridLabels();
+            syncApplyButtonState();
+        }));
 
-        // Advance Graphics Card & Popup Controls
-        findViewById(R.id.cardAdvanceGraphics).setOnClickListener(v -> advancePopupOverlay.setVisibility(View.VISIBLE));
+        findViewById(R.id.cardStyle).setOnClickListener(v -> showOptionPicker("Select Color Style", styleLabels, idxStyle, which -> {
+            idxStyle = which;
+            updateGridLabels();
+            syncApplyButtonState();
+        }));
+
+        // Advance Graphics Card & Header Link
+        View.OnClickListener openAdvanceListener = v -> advancePopupOverlay.setVisibility(View.VISIBLE);
+        findViewById(R.id.cardAdvanceGraphics).setOnClickListener(openAdvanceListener);
+        findViewById(R.id.tvHeaderAdvancedLink).setOnClickListener(openAdvanceListener);
+
         findViewById(R.id.btnCloseAdvance).setOnClickListener(v -> advancePopupOverlay.setVisibility(View.GONE));
         advancePopupOverlay.setOnClickListener(v -> advancePopupOverlay.setVisibility(View.GONE));
 
@@ -182,9 +206,9 @@ public class MainActivity extends AppCompatActivity {
 
         swAntiAliasing.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (isChecked) {
-                if (selectedAaMode == 0) selectedAaMode = 1; // Default to 2x when toggled ON
+                if (selectedAaMode == 0) selectedAaMode = 1;
             } else {
-                selectedAaMode = 0; // Revert to Default when toggled OFF
+                selectedAaMode = 0;
             }
             updateAdvanceUI();
             syncApplyButtonState();
@@ -231,8 +255,11 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-        // Support Button & Popup Actions
-        findViewById(R.id.btnSupport).setOnClickListener(v -> supportPopupOverlay.setVisibility(View.VISIBLE));
+        // Support Card & Header Menu
+        View.OnClickListener openSupportListener = v -> supportPopupOverlay.setVisibility(View.VISIBLE);
+        findViewById(R.id.btnSupport).setOnClickListener(openSupportListener);
+        findViewById(R.id.btnHeaderMenu).setOnClickListener(openSupportListener);
+
         findViewById(R.id.btnCloseSupport).setOnClickListener(v -> supportPopupOverlay.setVisibility(View.GONE));
         supportPopupOverlay.setOnClickListener(v -> supportPopupOverlay.setVisibility(View.GONE));
 
@@ -246,7 +273,7 @@ public class MainActivity extends AppCompatActivity {
             openExternalUrl(URL_TELEGRAM);
         });
 
-        // Default Reset Button
+        // Default Reset Card
         findViewById(R.id.btnDefaultReset).setOnClickListener(v -> confirmAndResetGameFiles());
 
         findViewById(R.id.cardBgmiSelect).setOnClickListener(v -> startGatewayTransition());
@@ -260,8 +287,44 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private interface OnPickCallback {
+        void onPicked(int index);
+    }
+
+    private void showOptionPicker(String title, String[] options, int currentIndex, OnPickCallback callback) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title)
+                .setSingleChoiceItems(options, currentIndex, (dialog, which) -> {
+                    callback.onPicked(which);
+                    dialog.dismiss();
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void populateDeviceSpecs() {
+        String brand = Build.MANUFACTURER != null && !Build.MANUFACTURER.isEmpty()
+                ? Build.MANUFACTURER.substring(0, 1).toUpperCase(Locale.US) + Build.MANUFACTURER.substring(1)
+                : "";
+        tvDeviceModel.setText((brand + " " + Build.MODEL).trim());
+        tvAndroidVer.setText(Build.VERSION.RELEASE);
+        try {
+            StatFs stat = new StatFs(Environment.getExternalStorageDirectory().getPath());
+            double freeGb = (stat.getAvailableBlocksLong() * stat.getBlockSizeLong()) / (1024.0 * 1024.0 * 1024.0);
+            tvStorageFree.setText(String.format(Locale.US, "Free: %.1f GB", freeGb));
+        } catch (Exception e) {
+            tvStorageFree.setText("Free: Available");
+        }
+    }
+
+    private void updateGridLabels() {
+        tvValResolution.setText(resLabels[idxResolution]);
+        tvValGraphics.setText(gfxLabels[idxGraphics]);
+        tvValFps.setText(fpsLabels[idxFps]);
+        tvValStyle.setText(styleLabels[idxStyle]);
+    }
+
     private void updateAdvanceUI() {
-        // Shadow Switch Tint & Label
         if (isShadowEnabled) {
             swShadows.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#00E676")));
             swShadows.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#1B5E20")));
@@ -274,7 +337,6 @@ public class MainActivity extends AppCompatActivity {
             tvShadowState.setTextColor(Color.parseColor("#94A3B8"));
         }
 
-        // Anti-Aliasing Switch Tint & Pills (Default | 2x | 4x)
         boolean aaOn = selectedAaMode > 0;
         if (aaOn) {
             swAntiAliasing.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#00E676")));
@@ -292,30 +354,49 @@ public class MainActivity extends AppCompatActivity {
         styleAaPill(btnAa2x, selectedAaMode == 1);
         styleAaPill(btnAa4x, selectedAaMode == 2);
 
-        String shadowLabel = isShadowEnabled ? "On" : "Default";
-        String aaLabel = selectedAaMode == 0 ? "Default" : (selectedAaMode == 1 ? "2x" : "4x");
-        tvAdvanceSummary.setText("Shadow: " + shadowLabel + " • Anti-Aliasing: " + aaLabel);
+        if (!isShadowEnabled && selectedAaMode == 0) {
+            tvAdvanceSummary.setText("Shadows & Anti-Aliasing");
+        } else {
+            String sText = isShadowEnabled ? "Shadow: On" : "Shadow: Default";
+            String aText = selectedAaMode == 0 ? "AA: Default" : (selectedAaMode == 1 ? "AA: 2x" : "AA: 4x");
+            tvAdvanceSummary.setText(sText + " • " + aText);
+        }
     }
 
     private void styleAaPill(TextView pill, boolean active) {
         if (active) {
-            pill.setBackgroundResource(R.drawable.bg_pill_active);
-            pill.setTextColor(Color.parseColor("#090A0D"));
+            pill.setBackgroundResource(R.drawable.bg_neon_pill_purple);
+            pill.setTextColor(Color.parseColor("#FFFFFF"));
         } else {
-            pill.setBackgroundResource(R.drawable.bg_pill_inactive);
+            pill.setBackgroundResource(R.drawable.bg_neon_pill_dark);
             pill.setTextColor(Color.parseColor("#CBD5E1"));
+        }
+    }
+
+    private void setAppliedVisualState(boolean applied) {
+        isAppliedState = applied;
+        if (applied) {
+            btnAction.setBackgroundResource(R.drawable.bg_neon_cta_launch);
+            tvActionBtnText.setText("LAUNCH GAME");
+            gaugeRingContainer.setBackgroundResource(R.drawable.bg_gauge_ring_ready);
+            tvHeroStatusTitle.setText("Optimized & Ready");
+            tvHeroStatusTitle.setTextColor(Color.parseColor("#00E676"));
+            tvHeroStatusSub.setText("Tap Launch Game Below");
+        } else {
+            btnAction.setBackgroundResource(R.drawable.bg_neon_cta_apply);
+            tvActionBtnText.setText("APPLY SETTINGS TO GAME");
+            gaugeRingContainer.setBackgroundResource(R.drawable.bg_gauge_ring);
+            tvHeroStatusTitle.setText("Ready to Optimize");
+            tvHeroStatusTitle.setTextColor(Color.parseColor("#FFFFFF"));
+            tvHeroStatusSub.setText("Tap to Apply Settings");
         }
     }
 
     private void syncApplyButtonState() {
         if (!lastAppliedSignature.isEmpty()) {
-            if (getCurrentSelectionSignature().equals(lastAppliedSignature)) {
-                isAppliedState = true;
-                btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
-                btnAction.setText("LAUNCH GAME");
-            } else {
-                resetActionButton();
-            }
+            setAppliedVisualState(getCurrentSelectionSignature().equals(lastAppliedSignature));
+        } else {
+            setAppliedVisualState(false);
         }
     }
 
@@ -350,7 +431,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             if (!isShizukuGranted()) {
-                showAlert("Shizuku Permission Required", "Please enable the Shizuku toggle at the top first.");
+                showAlert("Shizuku Permission Required", "Please enable the Shizuku toggle first.");
                 return;
             }
         } else {
@@ -365,16 +446,17 @@ public class MainActivity extends AppCompatActivity {
                 ConfigEngine.resetToDefault(BGMI_PKG, isModernAndroidMode);
                 runOnUiThread(() -> {
                     lastAppliedSignature = "";
-                    spResolution.setSelection(0);
-                    spGraphics.setSelection(0);
-                    spFps.setSelection(2);
-                    spStyle.setSelection(1);
+                    idxResolution = 0;
+                    idxGraphics = 0;
+                    idxFps = 2;
+                    idxStyle = 1;
+                    updateGridLabels();
                     isShadowEnabled = false;
                     selectedAaMode = 0;
                     swShadows.setChecked(false);
                     swAntiAliasing.setChecked(false);
                     updateAdvanceUI();
-                    resetActionButton();
+                    setAppliedVisualState(false);
                     Toast.makeText(this, "Game config reset to Default!", Toast.LENGTH_SHORT).show();
                 });
             } catch (Exception e) {
@@ -423,17 +505,17 @@ public class MainActivity extends AppCompatActivity {
 
     private void updateAndroidModeUI() {
         if (isModernAndroidMode) {
-            btnModeModern.setBackgroundResource(R.drawable.bg_pill_active);
-            btnModeModern.setTextColor(Color.parseColor("#090A0D"));
-            btnModeLegacy.setBackgroundResource(R.drawable.bg_pill_inactive);
-            btnModeLegacy.setTextColor(Color.parseColor("#CBD5E1"));
+            btnModeModern.setBackgroundResource(R.drawable.bg_neon_pill_purple);
+            tvModeModern.setTextColor(Color.parseColor("#FFFFFF"));
+            btnModeLegacy.setBackgroundResource(R.drawable.bg_neon_pill_dark);
+            tvModeLegacy.setTextColor(Color.parseColor("#CBD5E1"));
             shizukuRow.setVisibility(View.VISIBLE);
             refreshShizukuToggleState();
         } else {
-            btnModeLegacy.setBackgroundResource(R.drawable.bg_pill_active);
-            btnModeLegacy.setTextColor(Color.parseColor("#090A0D"));
-            btnModeModern.setBackgroundResource(R.drawable.bg_pill_inactive);
-            btnModeModern.setTextColor(Color.parseColor("#CBD5E1"));
+            btnModeLegacy.setBackgroundResource(R.drawable.bg_neon_pill_purple);
+            tvModeLegacy.setTextColor(Color.parseColor("#FFFFFF"));
+            btnModeModern.setBackgroundResource(R.drawable.bg_neon_pill_dark);
+            tvModeModern.setTextColor(Color.parseColor("#CBD5E1"));
             shizukuRow.setVisibility(View.GONE);
         }
     }
@@ -459,9 +541,9 @@ public class MainActivity extends AppCompatActivity {
         boolean granted = isShizukuGranted();
         swShizuku.setChecked(granted);
         if (granted) {
-            swShizuku.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#00E676")));
-            swShizuku.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#1B5E20")));
-            tvShizukuSub.setText("Active & Permission Granted");
+            swShizuku.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#FFFFFF")));
+            swShizuku.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#00E676")));
+            tvShizukuSub.setText("Permission Granted");
             tvShizukuSub.setTextColor(Color.parseColor("#00E676"));
         } else {
             swShizuku.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#FF3B30")));
@@ -478,7 +560,7 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             if (!isShizukuGranted()) {
-                showAlert("Shizuku Permission Required", "Please enable the Shizuku toggle at the top to grant permission.");
+                showAlert("Shizuku Permission Required", "Please enable the Shizuku toggle to grant permission.");
                 return;
             }
         } else {
@@ -488,33 +570,29 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
-        String selectedRes = resLabels[spResolution.getSelectedItemPosition()];
-        int gfx = gfxVals[spGraphics.getSelectedItemPosition()];
-        int fps = fpsVals[spFps.getSelectedItemPosition()];
-        int style = styleVals[spStyle.getSelectedItemPosition()];
+        String selectedRes = resLabels[idxResolution];
+        int gfx = gfxVals[idxGraphics];
+        int fps = fpsVals[idxFps];
+        int style = styleVals[idxStyle];
 
         btnAction.setEnabled(false);
-        btnAction.setText("APPLYING LIVE PATCH...");
+        tvActionBtnText.setText("APPLYING LIVE PATCH...");
 
         new Thread(() -> {
             try {
                 ConfigEngine.patchAndApplyLive(this, BGMI_PKG, selectedRes, gfx, fps, style, isShadowEnabled, selectedAaMode, isModernAndroidMode);
                 runOnUiThread(() -> {
                     btnAction.setEnabled(true);
-                    isAppliedState = true;
                     lastAppliedSignature = getCurrentSelectionSignature();
-                    btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
-                    btnAction.setText("LAUNCH GAME");
+                    setAppliedVisualState(true);
                     String aaText = selectedAaMode == 0 ? "AA Default" : (selectedAaMode == 1 ? "AA 2x" : "AA 4x");
-                    String summary = fpsLabels[spFps.getSelectedItemPosition()] + " • "
-                            + gfxLabels[spGraphics.getSelectedItemPosition()] + " • "
-                            + aaText;
+                    String summary = fpsLabels[idxFps] + " • " + gfxLabels[idxGraphics] + " • " + aaText;
                     showSuccessPopup(summary);
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     btnAction.setEnabled(true);
-                    resetActionButton();
+                    setAppliedVisualState(false);
                     String msg = e.getMessage() != null ? e.getMessage() : "Shizuku shell execution failed";
                     showAlert("Apply Failed", msg);
                 });
@@ -524,18 +602,12 @@ public class MainActivity extends AppCompatActivity {
 
     private String getCurrentSelectionSignature() {
         return isModernAndroidMode + "_"
-                + spResolution.getSelectedItemPosition() + "_"
-                + spGraphics.getSelectedItemPosition() + "_"
-                + spFps.getSelectedItemPosition() + "_"
-                + spStyle.getSelectedItemPosition() + "_"
+                + idxResolution + "_"
+                + idxGraphics + "_"
+                + idxFps + "_"
+                + idxStyle + "_"
                 + isShadowEnabled + "_"
                 + selectedAaMode;
-    }
-
-    private void resetActionButton() {
-        isAppliedState = false;
-        btnAction.setBackgroundResource(R.drawable.bg_btn_primary);
-        btnAction.setText("APPLY SETTINGS TO GAME");
     }
 
     private void showSuccessPopup(String summary) {
@@ -608,12 +680,6 @@ public class MainActivity extends AppCompatActivity {
         } else {
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 2002);
         }
-    }
-
-    private void setupSpinner(Spinner sp, String[] items) {
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.item_spinner_selected, items);
-        adapter.setDropDownViewResource(R.layout.item_spinner_dropdown);
-        sp.setAdapter(adapter);
     }
 
     private void showAlert(String title, String message) {
