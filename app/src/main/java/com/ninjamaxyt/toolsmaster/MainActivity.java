@@ -52,6 +52,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean isModernAndroidMode = true;
     private boolean isAppliedState = false;
     private String lastAppliedSignature = "";
+    private String lastAppliedSignature = "";
 
     // Clean arrays (No extra text, ascending FPS, Default resolution first)
     private final String[] resLabels = {
@@ -141,6 +142,27 @@ public class MainActivity extends AppCompatActivity {
         setupSpinner(spStyle, styleLabels);
         spFps.setSelection(2); // Default 60 FPS
         spStyle.setSelection(1); // Default Colorful
+
+        AdapterView.OnItemSelectedListener smartStateListener = new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (!lastAppliedSignature.isEmpty()) {
+                    if (getCurrentSelectionSignature().equals(lastAppliedSignature)) {
+                        isAppliedState = true;
+                        btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
+                        btnAction.setText("LAUNCH GAME");
+                    } else {
+                        resetActionButton();
+                    }
+                }
+            }
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        };
+        spResolution.setOnItemSelectedListener(smartStateListener);
+        spGraphics.setOnItemSelectedListener(smartStateListener);
+        spFps.setOnItemSelectedListener(smartStateListener);
+        spStyle.setOnItemSelectedListener(smartStateListener);
         AdapterView.OnItemSelectedListener smartStateListener = new AdapterView.OnItemSelectedListener() {
             @Override
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
@@ -334,6 +356,14 @@ public class MainActivity extends AppCompatActivity {
                 });
             }
         }).start();
+    }
+
+    private String getCurrentSelectionSignature() {
+        return isModernAndroidMode + "_"
+                + spResolution.getSelectedItemPosition() + "_"
+                + spGraphics.getSelectedItemPosition() + "_"
+                + spFps.getSelectedItemPosition() + "_"
+                + spStyle.getSelectedItemPosition();
     }
 
     private void resetActionButton() {
