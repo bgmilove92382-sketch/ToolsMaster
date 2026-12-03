@@ -102,6 +102,8 @@ public class ConfigEngine {
         patchSavIntPropertyDynamic(savBytes, "BattleRenderQuality", gfx);
         patchSavIntPropertyDynamic(savBytes, "LobbyRenderQuality", gfx);
         patchSavIntPropertyDynamic(savBytes, "BattleStyle", style);
+        patchSavIntPropertyDynamic(savBytes, "BattleRenderStyle", style);
+        patchSavIntPropertyDynamic(savBytes, "LobbyRenderStyle", style);
         writeBytes(localSav, savBytes);
 
         // 3. Patch Resolution ONLY when not "Default"
@@ -145,27 +147,19 @@ public class ConfigEngine {
     private static void patchSavIntPropertyDynamic(byte[] data, String propName, int newValue) {
         byte[] key = (propName + "\0").getBytes(StandardCharsets.US_ASCII);
         byte[] typeTag = "IntProperty\0".getBytes(StandardCharsets.US_ASCII);
+        // Exact UE4 IntProperty payload prefix verified from Active.sav hex dump:
+        // 04 00 00 00 (size=4) + 00 00 00 00 (index=0) + 00 (null) = 9 bytes
+        byte[] exactHeader = new byte[]{0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
 
-        for (int i = 0; i < data.length - key.length - 36; i++) {
+        for (int i = 0; i < data.length - key.length - 30; i++) {
             if (matchesAt(data, i, key)) {
-                int searchLimit = Math.min(data.length - typeTag.length - 20, i + key.length + 16);
+                int searchLimit = Math.min(data.length - typeTag.length - 15, i + key.length + 12);
                 for (int j = i + key.length; j < searchLimit; j++) {
                     if (matchesAt(data, j, typeTag)) {
                         int afterType = j + typeTag.length;
-                        // UE4 IntProperty header has 8-byte size (=4) + 1-byte null separator = 9 bytes, or +4 array index = 13 bytes
-                        int[] candidateOffsets = {9, 13, 8, 12};
-                        boolean patched = false;
-                        for (int off : candidateOffsets) {
-                            if (afterType + off + 4 <= data.length) {
-                                int existing = ByteBuffer.wrap(data, afterType + off, 4).order(ByteOrder.LITTLE_ENDIAN).getInt();
-                                if (existing >= 0 && existing <= 15) {
-                                    ByteBuffer.wrap(data, afterType + off, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(newValue);
-                                    patched = true;
-                                    break;
-                                }
-                            }
-                        }
-                        if (!patched && afterType + 9 + 4 <= data.length) {
+                        if (afterType + 13 <= data.length && matchesAt(data, afterType, exactHeader)) {
+                            ByteBuffer.wrap(data, afterType + 9, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(newValue);
+                        } else if (afterType + 13 <= data.length) {
                             ByteBuffer.wrap(data, afterType + 9, 4).order(ByteOrder.LITTLE_ENDIAN).putInt(newValue);
                         }
                         break;
