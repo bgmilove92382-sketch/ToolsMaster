@@ -52,7 +52,6 @@ public class MainActivity extends AppCompatActivity {
     private boolean isModernAndroidMode = true;
     private boolean isAppliedState = false;
     private String lastAppliedSignature = "";
-    private String lastAppliedSignature = "";
 
     // Clean arrays (No extra text, ascending FPS, Default resolution first)
     private final String[] resLabels = {
