@@ -1,187 +1,362 @@
 package com.ninjamaxyt.toolsmaster;
 
 import android.Manifest;
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ObjectAnimator;
+import android.animation.PropertyValuesHolder;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.widget.*;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.View;
+import android.view.animation.AccelerateDecelerateInterpolator;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.ImageView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SwitchCompat;
 import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+
 import rikka.shizuku.Shizuku;
 
 public class MainActivity extends AppCompatActivity {
 
-    private TextView tvDeviceInfo, tvEngineStatus, tvLog;
-    private Spinner spGame, spResolution, spGraphics, spFps, spStyle;
-    private Switch swShadow, swZeroLag;
+    private static final String BGMI_PKG = "com.pubg.imobile";
+    private static final int SHIZUKU_REQ_CODE = 1001;
 
-    private final String[] gameLabels = {"India (BGMI)", "Global (PUBG)", "Korean (KR)", "Vietnam (VN)", "Taiwan (TW)", "PUBG Lite"};
-    private final String[] gamePkgs = {"com.pubg.imobile", "com.tencent.ig", "com.pubg.krmobile", "com.vng.pubgmobile", "com.rekoo.pubgm", "com.tencent.iglite"};
+    private View gatewayContainer, dashboardContainer, circleRevealView, launchOverlay, shizukuRow;
+    private TextView tvDeviceInfo, tvShizukuSub, btnModeLegacy, btnModeModern;
+    private SwitchCompat swShizuku;
+    private Spinner spResolution, spGraphics, spFps, spStyle;
+    private Button btnAction;
 
-    private final String[] resLabels = {"640x480 (VGA - Zero Lag)", "768x480 (WVGA)", "800x600 (SVGA)", "960x540 (qHD - Balanced)", "1280x720 (HD)", "1920x1080 (FHD)"};
-    private final int[] resScales = {50, 60, 70, 80, 90, 100};
+    private boolean isModernAndroidMode = true;
+    private boolean isAppliedState = false;
 
-    private final String[] gfxLabels = {"Super Smooth (Max FPS)", "Smooth", "Balanced", "HD", "HDR"};
-    private final int[] gfxVals = {7, 0, 1, 2, 3};
+    // Clean arrays (No extra text, ascending FPS, Default resolution first)
+    private final String[] resLabels = {
+            "Default", "640x480", "768x480", "800x600", "960x540",
+            "1024x576", "1280x720", "1366x768", "1440x810", "1600x900", "1920x1080"
+    };
+    private final String[] gfxLabels = {
+            "Super Smooth", "Smooth", "Balanced", "HD", "HDR"
+    };
+    private final int[] gfxVals = {0, 1, 2, 3, 4};
 
-    private final String[] fpsLabels = {"Extreme (60 FPS)", "Extreme+ (90 FPS)", "Ultra Extreme (120 FPS)", "Ultra (40 FPS)", "High (30 FPS)"};
-    private final int[] fpsVals = {6, 7, 8, 4, 3};
+    private final String[] fpsLabels = {
+            "30 FPS", "40 FPS", "60 FPS", "90 FPS", "120 FPS"
+    };
+    private final int[] fpsVals = {3, 4, 6, 7, 8};
 
-    private final String[] styleLabels = {"Colorful", "Classic", "Realistic", "Soft", "Movie"};
-    private final int[] styleVals = {1, 0, 2, 3, 4};
+    private final String[] styleLabels = {
+            "Classic", "Colorful", "Realistic", "Soft", "Movie"
+    };
+    private final int[] styleVals = {1, 2, 3, 4, 5};
 
-    private final Shizuku.OnBinderReceivedListener binderListener = () -> runOnUiThread(this::updateStatus);
-    private final Shizuku.OnRequestPermissionResultListener shizukuListener = (requestCode, grantResult) -> runOnUiThread(this::updateStatus);
+    private final Shizuku.OnRequestPermissionResultListener shizukuPermListener = (requestCode, grantResult) -> {
+        runOnUiThread(this::refreshShizukuToggleState);
+    };
+
+    private final Shizuku.OnBinderReceivedListener binderListener = () -> {
+        runOnUiThread(this::refreshShizukuToggleState);
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_main);
+
+        gatewayContainer = findViewById(R.id.gatewayContainer);
+        dashboardContainer = findViewById(R.id.dashboardContainer);
+        circleRevealView = findViewById(R.id.circleRevealView);
+        launchOverlay = findViewById(R.id.launchOverlay);
+        shizukuRow = findViewById(R.id.shizukuRow);
+
+        tvDeviceInfo = findViewById(R.id.tvDeviceInfo);
+        tvShizukuSub = findViewById(R.id.tvShizukuSub);
+        btnModeLegacy = findViewById(R.id.btnModeLegacy);
+        btnModeModern = findViewById(R.id.btnModeModern);
+        swShizuku = findViewById(R.id.swShizuku);
+
+        spResolution = findViewById(R.id.spResolution);
+        spGraphics = findViewById(R.id.spGraphics);
+        spFps = findViewById(R.id.spFps);
+        spStyle = findViewById(R.id.spStyle);
+        btnAction = findViewById(R.id.btnAction);
+
+        // Load real BGMI icon if installed
+        ImageView ivLogo = findViewById(R.id.ivBgmiLogo);
         try {
-            setContentView(R.layout.activity_main);
+            Drawable icon = getPackageManager().getApplicationIcon(BGMI_PKG);
+            ivLogo.setImageDrawable(icon);
+        } catch (Exception ignored) {}
 
-            tvDeviceInfo = findViewById(R.id.tvDeviceInfo);
-            tvEngineStatus = findViewById(R.id.tvEngineStatus);
-            tvLog = findViewById(R.id.tvLog);
-            spGame = findViewById(R.id.spGame);
-            spResolution = findViewById(R.id.spResolution);
-            spGraphics = findViewById(R.id.spGraphics);
-            spFps = findViewById(R.id.spFps);
-            spStyle = findViewById(R.id.spStyle);
-            swShadow = findViewById(R.id.swShadow);
-            swZeroLag = findViewById(R.id.swZeroLag);
+        // Device Info
+        tvDeviceInfo.setText("Device: " + Build.MANUFACTURER.toUpperCase() + " " + Build.MODEL + " (Android " + Build.VERSION.RELEASE + ")");
 
-            if (tvDeviceInfo != null) {
-                tvDeviceInfo.setText("Device: " + Build.MANUFACTURER.toUpperCase() + " " + Build.MODEL + " (Android " + Build.VERSION.RELEASE + ")");
+        // Auto-select Android 6-10 vs 11-17
+        isModernAndroidMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+        updateAndroidModeUI();
+
+        btnModeLegacy.setOnClickListener(v -> {
+            isModernAndroidMode = false;
+            resetActionButton();
+            updateAndroidModeUI();
+        });
+
+        btnModeModern.setOnClickListener(v -> {
+            isModernAndroidMode = true;
+            resetActionButton();
+            updateAndroidModeUI();
+        });
+
+        // Setup Spinners
+        setupSpinner(spResolution, resLabels);
+        setupSpinner(spGraphics, gfxLabels);
+        setupSpinner(spFps, fpsLabels);
+        setupSpinner(spStyle, styleLabels);
+        spFps.setSelection(2); // Default 60 FPS
+        spStyle.setSelection(1); // Default Colorful
+
+        // Shizuku listeners
+        try {
+            Shizuku.addBinderReceivedListenerSticky(binderListener);
+            Shizuku.addRequestPermissionResultListener(shizukuPermListener);
+        } catch (Throwable ignored) {}
+
+        // Smart Shizuku Toggle Click
+        swShizuku.setOnClickListener(v -> {
+            refreshShizukuToggleState();
+            if (!isShizukuRunning()) {
+                showAlert("Shizuku Not Running", "Please open the Shizuku app and start the service first, then tap this toggle again.");
+            } else if (!isShizukuGranted()) {
+                try {
+                    Shizuku.requestPermission(SHIZUKU_REQ_CODE);
+                } catch (Throwable t) {
+                    showAlert("Shizuku Error", "Unable to request Shizuku permission: " + t.getMessage());
+                }
             }
+        });
 
-            setupSpinner(spGame, gameLabels);
-            setupSpinner(spResolution, resLabels);
-            setupSpinner(spGraphics, gfxLabels);
-            setupSpinner(spFps, fpsLabels);
-            setupSpinner(spStyle, styleLabels);
+        // Screen 1: BGMI Tap -> Circle Animation -> Package Check
+        findViewById(R.id.cardBgmiSelect).setOnClickListener(v -> startGatewayTransition());
 
-            try {
-                Shizuku.addBinderReceivedListenerSticky(binderListener);
-                Shizuku.addRequestPermissionResultListener(shizukuListener);
-            } catch (Throwable ignored) {}
-            updateStatus();
+        // Dynamic Apply / Launch Button
+        btnAction.setOnClickListener(v -> {
+            if (!isAppliedState) {
+                handleApplySettings();
+            } else {
+                startGamingLaunchAnimation();
+            }
+        });
+    }
 
-            findViewById(R.id.btnGrantAccess).setOnClickListener(v -> requestAccess());
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshShizukuToggleState();
+    }
 
-            findViewById(R.id.btnPreset60).setOnClickListener(v -> {
-                spResolution.setSelection(0);
-                spGraphics.setSelection(0);
-                spFps.setSelection(0);
-                swShadow.setChecked(false);
-                swZeroLag.setChecked(true);
-                Toast.makeText(this, "Preset: Zero Lag 60 FPS Selected", Toast.LENGTH_SHORT).show();
-            });
+    private void startGatewayTransition() {
+        ObjectAnimator anim = ObjectAnimator.ofPropertyValuesHolder(
+                circleRevealView,
+                PropertyValuesHolder.ofFloat("scaleX", 0f, 12f),
+                PropertyValuesHolder.ofFloat("scaleY", 0f, 12f),
+                PropertyValuesHolder.ofFloat("alpha", 0.35f, 1f)
+        );
+        anim.setDuration(550);
+        anim.setInterpolator(new AccelerateDecelerateInterpolator());
+        anim.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (isBgmiInstalled()) {
+                    gatewayContainer.setVisibility(View.GONE);
+                    dashboardContainer.setVisibility(View.VISIBLE);
+                    refreshShizukuToggleState();
+                } else {
+                    circleRevealView.setScaleX(0f);
+                    circleRevealView.setScaleY(0f);
+                    showAlert("Failed: Game Not Installed", "BGMI (com.pubg.imobile) is not installed on this device. Please install BGMI first.");
+                }
+            }
+        });
+        anim.start();
+    }
 
-            findViewById(R.id.btnPreset90).setOnClickListener(v -> {
-                spResolution.setSelection(3);
-                spGraphics.setSelection(0);
-                spFps.setSelection(1);
-                swShadow.setChecked(false);
-                swZeroLag.setChecked(true);
-                Toast.makeText(this, "Preset: Pro 90 FPS Selected", Toast.LENGTH_SHORT).show();
-            });
+    private boolean isBgmiInstalled() {
+        try {
+            getPackageManager().getPackageInfo(BGMI_PKG, 0);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
-            findViewById(R.id.btnPreset120).setOnClickListener(v -> {
-                spResolution.setSelection(3);
-                spGraphics.setSelection(0);
-                spFps.setSelection(2);
-                swShadow.setChecked(false);
-                swZeroLag.setChecked(true);
-                Toast.makeText(this, "Preset: Ultra 120 FPS Selected", Toast.LENGTH_SHORT).show();
-            });
+    private void updateAndroidModeUI() {
+        if (isModernAndroidMode) {
+            btnModeModern.setBackgroundResource(R.drawable.bg_pill_active);
+            btnModeModern.setTextColor(Color.parseColor("#090A0D"));
+            btnModeLegacy.setBackgroundResource(R.drawable.bg_pill_inactive);
+            btnModeLegacy.setTextColor(Color.parseColor("#CBD5E1"));
+            shizukuRow.setVisibility(View.VISIBLE);
+            refreshShizukuToggleState();
+        } else {
+            btnModeLegacy.setBackgroundResource(R.drawable.bg_pill_active);
+            btnModeLegacy.setTextColor(Color.parseColor("#090A0D"));
+            btnModeModern.setBackgroundResource(R.drawable.bg_pill_inactive);
+            btnModeModern.setTextColor(Color.parseColor("#CBD5E1"));
+            shizukuRow.setVisibility(View.GONE);
+        }
+    }
 
-            findViewById(R.id.btnApply).setOnClickListener(v -> applySettings());
-            findViewById(R.id.btnLaunch).setOnClickListener(v -> launchGame());
+    private boolean isShizukuRunning() {
+        try {
+            return Shizuku.pingBinder();
         } catch (Throwable t) {
-            Toast.makeText(this, "Startup Error: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            return false;
         }
     }
 
-    private void setupSpinner(Spinner sp, String[] items) {
-        if (sp == null) return;
-        ArrayAdapter<String> ad = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, items);
-        ad.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        sp.setAdapter(ad);
+    private boolean isShizukuGranted() {
+        try {
+            return isShizukuRunning() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) {
+            return false;
+        }
     }
 
-    private void updateStatus() {
-        if (tvEngineStatus == null) return;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                if (Shizuku.pingBinder()) {
-                    boolean granted = Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
-                    tvEngineStatus.setText(granted
-                            ? "Engine Mode: Shizuku Active & Ready (Android 11-16)"
-                            : "Engine Mode: Shizuku Running — Tap Grant Access");
-                } else {
-                    tvEngineStatus.setText("Engine Mode: Shizuku Not Running (Start Shizuku App)");
-                }
-            } catch (Throwable t) {
-                tvEngineStatus.setText("Engine Mode: Shizuku Required for Android 11+");
+    private void refreshShizukuToggleState() {
+        if (swShizuku == null) return;
+        boolean granted = isShizukuGranted();
+        swShizuku.setChecked(granted);
+        if (granted) {
+            swShizuku.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#00E676")));
+            swShizuku.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#1B5E20")));
+            tvShizukuSub.setText("Active & Permission Granted");
+            tvShizukuSub.setTextColor(Color.parseColor("#00E676"));
+        } else {
+            swShizuku.setThumbTintList(ColorStateList.valueOf(Color.parseColor("#FF3B30")));
+            swShizuku.setTrackTintList(ColorStateList.valueOf(Color.parseColor("#5C1916")));
+            tvShizukuSub.setText(isShizukuRunning() ? "Permission Off (Tap switch to Allow)" : "Shizuku Not Running");
+            tvShizukuSub.setTextColor(Color.parseColor("#FF5252"));
+        }
+    }
+
+    private void handleApplySettings() {
+        if (isModernAndroidMode) {
+            if (!isShizukuRunning()) {
+                showAlert("Shizuku Not Running", "Shizuku setup is not active. Please start Shizuku and enable the toggle.");
+                return;
+            }
+            if (!isShizukuGranted()) {
+                showAlert("Shizuku Permission Required", "Please enable the Shizuku toggle at the top to grant permission.");
+                return;
             }
         } else {
-            tvEngineStatus.setText("Engine Mode: Direct Legacy Storage (Android 7-10 Ready)");
-        }
-    }
-
-    private void requestAccess() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            try {
-                if (Shizuku.pingBinder()) {
-                    if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-                        Shizuku.requestPermission(101);
-                    } else {
-                        Toast.makeText(this, "Shizuku Permission Already Granted & Ready!", Toast.LENGTH_SHORT).show();
-                    }
-                } else {
-                    Toast.makeText(this, "Please start Shizuku service first!", Toast.LENGTH_LONG).show();
-                }
-            } catch (Throwable t) {
-                Toast.makeText(this, "Install & Start Shizuku app!", Toast.LENGTH_LONG).show();
+            if (!checkLegacyStoragePermission()) {
+                requestLegacyStoragePermission();
+                return;
             }
-        } else {
-            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 102);
         }
-        updateStatus();
-    }
 
-    private void applySettings() {
-        String pkg = gamePkgs[spGame.getSelectedItemPosition()];
-        int res = resScales[spResolution.getSelectedItemPosition()];
+        String selectedRes = resLabels[spResolution.getSelectedItemPosition()];
         int gfx = gfxVals[spGraphics.getSelectedItemPosition()];
         int fps = fpsVals[spFps.getSelectedItemPosition()];
         int style = styleVals[spStyle.getSelectedItemPosition()];
-        boolean shadow = swShadow.isChecked();
-        boolean zeroLag = swZeroLag.isChecked();
 
-        tvLog.setText("Status: Patching Active.sav & INI into " + pkg + "...");
+        btnAction.setEnabled(false);
+        btnAction.setText("APPLYING LIVE PATCH...");
+
         new Thread(() -> {
             try {
-                ConfigEngine.patchAndApply(this, pkg, res, gfx, fps, style, shadow, zeroLag);
+                ConfigEngine.patchAndApplyLive(this, BGMI_PKG, selectedRes, gfx, fps, style, isModernAndroidMode);
                 runOnUiThread(() -> {
-                    tvLog.setText("Status: APPLIED to BGMI! (Active.sav & INI written)");
-                    Toast.makeText(this, "Applied to BGMI! Launch Game Now.", Toast.LENGTH_LONG).show();
+                    btnAction.setEnabled(true);
+                    isAppliedState = true;
+                    btnAction.setBackgroundResource(R.drawable.bg_btn_launch);
+                    btnAction.setText("LAUNCH GAME");
                 });
             } catch (Exception e) {
                 runOnUiThread(() -> {
-                    tvLog.setText("Error: " + e.getMessage());
-                    Toast.makeText(this, "Failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                    btnAction.setEnabled(true);
+                    resetActionButton();
+                    String msg = e.getMessage() != null ? e.getMessage() : "Shizuku shell execution failed";
+                    showAlert("Apply Failed", msg);
                 });
             }
         }).start();
     }
 
-    private void launchGame() {
-        String pkg = gamePkgs[spGame.getSelectedItemPosition()];
-        Intent launch = getPackageManager().getLaunchIntentForPackage(pkg);
-        if (launch != null) startActivity(launch);
-        else Toast.makeText(this, "Selected game is not installed!", Toast.LENGTH_SHORT).show();
+    private void resetActionButton() {
+        isAppliedState = false;
+        btnAction.setBackgroundResource(R.drawable.bg_btn_primary);
+        btnAction.setText("APPLY SETTINGS TO GAME");
+    }
+
+    private void startGamingLaunchAnimation() {
+        launchOverlay.setVisibility(View.VISIBLE);
+        launchOverlay.setAlpha(0f);
+        launchOverlay.animate().alpha(1f).setDuration(300).start();
+
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            launchOverlay.setVisibility(View.GONE);
+            Intent launch = getPackageManager().getLaunchIntentForPackage(BGMI_PKG);
+            if (launch != null) {
+                startActivity(launch);
+            } else {
+                showAlert("Failed: Game Not Installed", "BGMI could not be launched.");
+            }
+        }, 2500);
+    }
+
+    private boolean checkLegacyStoragePermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return Environment.isExternalStorageManager();
+        }
+        return ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void requestLegacyStoragePermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+            } catch (Exception e) {
+                startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+            }
+        } else {
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE, Manifest.permission.READ_EXTERNAL_STORAGE}, 2002);
+        }
+    }
+
+    private void setupSpinner(Spinner sp, String[] items) {
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, R.layout.item_spinner_selected, items);
+        adapter.setDropDownViewResource(R.layout.item_spinner_dropdown);
+        sp.setAdapter(adapter);
+    }
+
+    private void showAlert(String title, String message) {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle(title)
+                .setMessage(message)
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     @Override
@@ -189,7 +364,7 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         try {
             Shizuku.removeBinderReceivedListener(binderListener);
-            Shizuku.removeRequestPermissionResultListener(shizukuListener);
+            Shizuku.removeRequestPermissionResultListener(shizukuPermListener);
         } catch (Throwable ignored) {}
     }
 }

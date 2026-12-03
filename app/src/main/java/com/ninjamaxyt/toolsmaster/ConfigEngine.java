@@ -1,184 +1,152 @@
 package com.ninjamaxyt.toolsmaster;
 
 import android.content.Context;
-import android.os.Build;
-import java.io.*;
+import android.os.Environment;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+
 import rikka.shizuku.Shizuku;
 
 public class ConfigEngine {
 
-    public static void patchAndApply(Context ctx, String pkgName, int resScale, int gfxVal, int fpsVal, int styleVal, boolean shadow, boolean zeroLag) throws Exception {
-        File cacheOut = new File(ctx.getExternalCacheDir(), "patched_files");
-        if (cacheOut.exists()) deleteRecursive(cacheOut);
-        cacheOut.mkdirs();
+    public static void patchAndApplyLive(Context ctx, String pkg, String resolution, int gfx, int fps, int style, boolean useShizuku) throws Exception {
+        String baseGameDir = Environment.getExternalStorageDirectory().getAbsolutePath()
+                + "/Android/data/" + pkg + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved";
+        String targetCfg = baseGameDir + "/Config/Android";
+        String targetSav = baseGameDir + "/SaveGames";
 
-        String targetBase = "/storage/emulated/0/Android/data/" + pkgName + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved";
-        String targetCfg = targetBase + "/Config/Android";
-        String targetSav = targetBase + "/SaveGames";
+        File workDir = new File(ctx.getCacheDir(), "live_patch");
+        deleteRecursive(workDir);
+        workDir.mkdirs();
 
-        boolean isSuperSmooth = (gfxVal == -1);
-        int iniQuality = isSuperSmooth ? 0 : gfxVal;
+        File localSav = new File(workDir, "Active.sav");
+        File localGus = new File(workDir, "GameUserSettings.ini");
 
-        File localRealSav = new File(cacheOut, "RealActive.sav");
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (!Shizuku.pingBinder()) {
-                throw new Exception("Shizuku is not running! Start Shizuku service first.");
-            }
-            runShizukuShell("am force-stop " + pkgName + " || true");
-            runShizukuShell("cp -f '" + targetSav + "/Active.sav' '" + localRealSav.getAbsolutePath() + "' 2>/dev/null || true");
+        // Step 1: Pull existing live game files from device (or fallback to assets if game never opened)
+        if (useShizuku) {
+            String pullCmd = "mkdir -p '" + workDir.getAbsolutePath() + "' && "
+                    + "(cp -f '" + targetSav + "/Active.sav' '" + localSav.getAbsolutePath() + "' 2>/dev/null || true) && "
+                    + "(cp -f '" + targetCfg + "/GameUserSettings.ini' '" + localGus.getAbsolutePath() + "' 2>/dev/null || true) && "
+                    + "chmod -R 777 '" + workDir.getAbsolutePath() + "'";
+            runShizukuShell(pullCmd);
         } else {
-            File f = new File(targetSav + "/Active.sav");
-            if (f.exists()) copyFile(f, localRealSav);
+            File extSav = new File(targetSav, "Active.sav");
+            File extGus = new File(targetCfg, "GameUserSettings.ini");
+            if (extSav.exists()) copyFile(extSav, localSav);
+            if (extGus.exists()) copyFile(extGus, localGus);
         }
 
-        // GameUserSettings.ini
-        String gus = readAssetText(ctx, "GameUserSettings.ini");
-        gus = replaceOrAppendIni(gus, "sg.ResolutionQuality", String.valueOf(resScale));
-        gus = replaceOrAppendIni(gus, "sg.ShadowQuality", shadow ? "1" : "0");
-        gus = replaceOrAppendIni(gus, "sg.AntiAliasingQuality", zeroLag ? "0" : "1");
-        gus = replaceOrAppendIni(gus, "sg.TextureQuality", String.valueOf(iniQuality));
-        gus = replaceOrAppendIni(gus, "sg.EffectsQuality", "0");
-        gus = replaceOrAppendIni(gus, "sg.FoliageQuality", "0");
-        gus = replaceOrAppendIni(gus, "sg.ViewDistanceQuality", isSuperSmooth ? "0" : "1");
-        File localGus = new File(cacheOut, "GameUserSettings.ini");
-        writeBytes(localGus, gus.getBytes(StandardCharsets.UTF_8));
-
-        // UserCustom.ini with Super Smooth + Extreme/90/120 FPS CVars
-        int maxFpsNum = (fpsVal == 8) ? 120 : (fpsVal == 7) ? 90 : (fpsVal == 6) ? 60 : 40;
-        String uCustom = "[UserCustom DeviceProfile]\n" +
-                "+CVars=r.PUBGQualityLevel=" + (isSuperSmooth ? "-1" : String.valueOf(iniQuality)) + "\n" +
-                "+CVars=r.PUBGMaxSupportQualityLevel=3\n" +
-                "+CVars=r.UserQualitySetting=" + (isSuperSmooth ? "-1" : String.valueOf(iniQuality)) + "\n" +
-                "+CVars=r.PUBGSuperSmooth=" + (isSuperSmooth ? "1" : "0") + "\n" +
-                "+CVars=r.PUBGLowEndMode=" + (isSuperSmooth ? "1" : "0") + "\n" +
-                "+CVars=r.PUBGDeviceFPSLow=" + maxFpsNum + "\n" +
-                "+CVars=r.PUBGDeviceFPSMid=" + maxFpsNum + "\n" +
-                "+CVars=r.PUBGDeviceFPSHigh=" + maxFpsNum + "\n" +
-                "+CVars=r.PUBGDeviceFPSHDR=" + maxFpsNum + "\n" +
-                "+CVars=r.PUBGDeviceFPSUltralHigh=" + maxFpsNum + "\n" +
-                "+CVars=r.MobileContentScaleFactor=" + (resScale / 100.0f) + "\n" +
-                "+CVars=r.ShadowQuality=" + (shadow ? "1" : "0") + "\n" +
-                "+CVars=r.DefaultFeature.AntiAliasing=" + (zeroLag ? "0" : "1") + "\n\n" +
-                "[BackUp DeviceProfile]\n" +
-                "+CVars=r.PUBGMaxSupportQualityLevel=3\n" +
-                "+CVars=r.PUBGSuperSmooth=" + (isSuperSmooth ? "1" : "0") + "\n" +
-                "+CVars=r.PUBGDeviceFPSHigh=" + maxFpsNum + "\n";
-        File localUCustom = new File(cacheOut, "UserCustom.ini");
-        writeBytes(localUCustom, uCustom.getBytes(StandardCharsets.UTF_8));
-
-        // Binary patch Active.sav
-        byte[] savData = (localRealSav.exists() && localRealSav.length() > 100)
-                ? readFileBytes(localRealSav)
+        byte[] savBytes = localSav.exists() && localSav.length() > 100
+                ? readFileBytes(localSav)
                 : readAssetBytes(ctx, "Active.sav");
 
-        patchIntProp(savData, "BattleFPS", fpsVal);
-        patchIntProp(savData, "LobbyFPS", fpsVal);
-        patchIntProp(savData, "MainCityFPS", fpsVal);
-        patchIntProp(savData, "FPSLevel", fpsVal);
-        patchIntProp(savData, "BattleRenderQuality", gfxVal);
-        patchIntProp(savData, "LobbyRenderQuality", gfxVal);
-        patchIntProp(savData, "ArtQuality", styleVal);
-        patchBoolProp(savData, "bSuperSmooth", isSuperSmooth);
-        patchBoolProp(savData, "SuperSmooth", isSuperSmooth);
+        byte[] gusBytes = localGus.exists() && localGus.length() > 20
+                ? readFileBytes(localGus)
+                : readAssetBytes(ctx, "GameUserSettings.ini");
 
-        File localPatchedSav = new File(cacheOut, "Active.sav");
-        writeBytes(localPatchedSav, savData);
+        // Step 2: Live in-place binary patch on Active.sav
+        patchSavIntProperty(savBytes, "BattleFPS", fps);
+        patchSavIntProperty(savBytes, "BattleRenderQuality", gfx);
+        patchSavIntProperty(savBytes, "LobbyRenderQuality", gfx);
+        patchSavIntProperty(savBytes, "BattleStyle", style);
+        writeBytes(localSav, savBytes);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            String cmd = "mkdir -p '" + targetCfg + "' '" + targetSav + "' && " +
-                    "cp -f '" + localGus.getAbsolutePath() + "' '" + targetCfg + "/GameUserSettings.ini' && " +
-                    "cp -f '" + localUCustom.getAbsolutePath() + "' '" + targetCfg + "/UserCustom.ini' && " +
-                    "cp -f '" + localPatchedSav.getAbsolutePath() + "' '" + targetSav + "/Active.sav' && " +
-                    "chmod 660 '" + targetCfg + "/UserCustom.ini' '" + targetSav + "/Active.sav'";
-            runShizukuShell(cmd);
-        } else {
-            new File(targetCfg).mkdirs();
-            new File(targetSav).mkdirs();
-            copyFile(localGus, new File(targetCfg, "GameUserSettings.ini"));
-            copyFile(localUCustom, new File(targetCfg, "UserCustom.ini"));
-            copyFile(localPatchedSav, new File(targetSav, "Active.sav"));
+        // Step 3: Resolution patch ONLY if not "Default"
+        boolean applyResolution = resolution != null && !resolution.equalsIgnoreCase("Default") && resolution.contains("x");
+        if (applyResolution) {
+            String[] parts = resolution.split("x");
+            int w = Integer.parseInt(parts[0].trim());
+            int h = Integer.parseInt(parts[1].trim());
+            String iniText = new String(gusBytes, StandardCharsets.UTF_8);
+            iniText = upsertIniKey(iniText, "ResolutionSizeX", String.valueOf(w));
+            iniText = upsertIniKey(iniText, "ResolutionSizeY", String.valueOf(h));
+            iniText = upsertIniKey(iniText, "LastUserConfirmedResolutionSizeX", String.valueOf(w));
+            iniText = upsertIniKey(iniText, "LastUserConfirmedResolutionSizeY", String.valueOf(h));
+            writeBytes(localGus, iniText.getBytes(StandardCharsets.UTF_8));
         }
+
+        // Step 4: Write patched files back to BGMI directory
+        if (useShizuku) {
+            StringBuilder pushCmd = new StringBuilder();
+            pushCmd.append("mkdir -p '").append(targetSav).append("' '").append(targetCfg).append("' && ");
+            pushCmd.append("cp -f '").append(localSav.getAbsolutePath()).append("' '").append(targetSav).append("/Active.sav' && ");
+            pushCmd.append("chmod 660 '").append(targetSav).append("/Active.sav'");
+            if (applyResolution) {
+                pushCmd.append(" && cp -f '").append(localGus.getAbsolutePath()).append("' '").append(targetCfg).append("/GameUserSettings.ini'");
+                pushCmd.append(" && chmod 660 '").append(targetCfg).append("/GameUserSettings.ini'");
+            }
+            runShizukuShell(pushCmd.toString());
+        } else {
+            new File(targetSav).mkdirs();
+            copyFile(localSav, new File(targetSav, "Active.sav"));
+            if (applyResolution) {
+                new File(targetCfg).mkdirs();
+                copyFile(localGus, new File(targetCfg, "GameUserSettings.ini"));
+            }
+        }
+    }
+
+    private static void patchSavIntProperty(byte[] data, String propName, int newValue) {
+        byte[] key = (propName + "\0").getBytes(StandardCharsets.US_ASCII);
+        byte[] typeTag = "IntProperty\0".getBytes(StandardCharsets.US_ASCII);
+
+        for (int i = 0; i < data.length - key.length - 32; i++) {
+            if (matchesAt(data, i, key)) {
+                int searchLimit = Math.min(data.length - typeTag.length - 16, i + key.length + 12);
+                for (int j = i + key.length; j < searchLimit; j++) {
+                    if (matchesAt(data, j, typeTag)) {
+                        int valOffset = j + typeTag.length + 13;
+                        if (valOffset + 4 <= data.length) {
+                            ByteBuffer bb = ByteBuffer.wrap(data, valOffset, 4).order(ByteOrder.LITTLE_ENDIAN);
+                            bb.putInt(newValue);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean matchesAt(byte[] data, int offset, byte[] pattern) {
+        for (int k = 0; k < pattern.length; k++) {
+            if (data[offset + k] != pattern[k]) return false;
+        }
+        return true;
+    }
+
+    private static String upsertIniKey(String ini, String key, String value) {
+        String regex = "(?m)^" + key + "=.*$";
+        String replacement = key + "=" + value;
+        if (ini.matches("(?s).*" + regex + ".*")) {
+            return ini.replaceAll(regex, replacement);
+        }
+        if (ini.contains("[/Script/Engine.GameUserSettings]")) {
+            return ini.replace("[/Script/Engine.GameUserSettings]", "[/Script/Engine.GameUserSettings]\n" + replacement);
+        }
+        return ini + "\n[/Script/Engine.GameUserSettings]\n" + replacement + "\n";
     }
 
     private static void runShizukuShell(String command) throws Exception {
-        Method newProc = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
-        newProc.setAccessible(true);
-        Process p = (Process) newProc.invoke(null, new String[]{"sh", "-c", command}, null, null);
-        int exit = p.waitFor();
-        if (exit != 0) {
-            BufferedReader br = new BufferedReader(new InputStreamReader(p.getErrorStream()));
-            String err = br.readLine();
-            throw new Exception("Shizuku shell failed (" + exit + "): " + (err != null ? err : "Permission denied"));
-        }
-    }
-
-    private static void patchIntProp(byte[] data, String propName, int newVal) {
-        byte[] nameBytes = (propName + "\0").getBytes(StandardCharsets.US_ASCII);
-        byte[] typeBytes = "IntProperty\0".getBytes(StandardCharsets.US_ASCII);
-        for (int i = 0; i < data.length - nameBytes.length - 30; i++) {
-            boolean match = true;
-            for (int j = 0; j < nameBytes.length; j++) {
-                if (data[i + j] != nameBytes[j]) { match = false; break; }
+        try {
+            Method newProc = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+            newProc.setAccessible(true);
+            Process p = (Process) newProc.invoke(null, new String[]{"sh", "-c", command}, null, null);
+            int code = p.waitFor();
+            if (code != 0) {
+                throw new Exception("Shizuku shell exit code: " + code);
             }
-            if (match) {
-                for (int k = i + nameBytes.length; k < i + nameBytes.length + 20; k++) {
-                    boolean tMatch = true;
-                    for (int t = 0; t < typeBytes.length; t++) {
-                        if (data[k + t] != typeBytes[t]) { tMatch = false; break; }
-                    }
-                    if (tMatch) {
-                        int valOffset = k + typeBytes.length + 9;
-                        if (valOffset + 4 <= data.length) {
-                            byte[] le = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(newVal).array();
-                            System.arraycopy(le, 0, data, valOffset, 4);
-                        }
-                        break;
-                    }
-                }
-            }
+        } catch (java.lang.reflect.InvocationTargetException ite) {
+            Throwable cause = ite.getTargetException();
+            throw new Exception(cause != null && cause.getMessage() != null ? cause.getMessage() : "Shizuku permission denied or service stopped");
         }
-    }
-
-    private static void patchBoolProp(byte[] data, String propName, boolean newVal) {
-        byte[] nameBytes = (propName + "\0").getBytes(StandardCharsets.US_ASCII);
-        byte[] typeBytes = "BoolProperty\0".getBytes(StandardCharsets.US_ASCII);
-        for (int i = 0; i < data.length - nameBytes.length - 30; i++) {
-            boolean match = true;
-            for (int j = 0; j < nameBytes.length; j++) {
-                if (data[i + j] != nameBytes[j]) { match = false; break; }
-            }
-            if (match) {
-                for (int k = i + nameBytes.length; k < i + nameBytes.length + 20; k++) {
-                    boolean tMatch = true;
-                    for (int t = 0; t < typeBytes.length; t++) {
-                        if (data[k + t] != typeBytes[t]) { tMatch = false; break; }
-                    }
-                    if (tMatch) {
-                        int valOffset = k + typeBytes.length + 8;
-                        if (valOffset < data.length) {
-                            data[valOffset] = (byte) (newVal ? 1 : 0);
-                        }
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
-    private static String replaceOrAppendIni(String text, String key, String val) {
-        String regex = "(?m)^" + key.replace(".", "\\.") + "=.*$";
-        if (text.matches("(?s).*" + regex + ".*")) {
-            return text.replaceAll(regex, key + "=" + val);
-        }
-        return text + "\n" + key + "=" + val + "\n";
-    }
-
-    private static String readAssetText(Context ctx, String name) throws Exception {
-        return new String(readAssetBytes(ctx, name), StandardCharsets.UTF_8);
     }
 
     private static byte[] readAssetBytes(Context ctx, String name) throws Exception {

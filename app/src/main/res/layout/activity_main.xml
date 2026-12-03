@@ -1,209 +1,360 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_black"
-    android:fillViewport="true">
+    android:background="#090A0D">
 
-    <LinearLayout
+    <!-- SCREEN 1: BGMI GATEWAY WITH CIRCULAR FILL ANIMATION -->
+    <FrameLayout
+        android:id="@+id/gatewayContainer"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:padding="16dp">
+        android:layout_height="match_parent"
+        android:background="#090A0D"
+        android:visibility="visible">
 
+        <View
+            android:id="@+id/circleRevealView"
+            android:layout_width="180dp"
+            android:layout_height="180dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_circle_fill"
+            android:scaleX="0"
+            android:scaleY="0"
+            android:alpha="0.18"/>
+
+        <LinearLayout
+            android:id="@+id/cardBgmiSelect"
+            android:layout_width="210dp"
+            android:layout_height="210dp"
+            android:layout_gravity="center"
+            android:background="@drawable/bg_circle_glow"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/ivBgmiLogo"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:src="@mipmap/ic_launcher"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="BGMI"
+                android:textColor="#FFFFFF"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.08"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="TAP TO SELECT"
+                android:textColor="#76FF03"
+                android:textSize="11sp"
+                android:textStyle="bold"/>
+        </LinearLayout>
+    </FrameLayout>
+
+    <!-- SCREEN 2: CLEAN SCALABLE DASHBOARD -->
+    <LinearLayout
+        android:id="@+id/dashboardContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <!-- TOP HEADER -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="18dp"
+            android:paddingBottom="12dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingBottom="12dp">
+            android:orientation="horizontal">
 
             <TextView
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="TOOLS MASTER"
-                android:textColor="@color/neon_green"
-                android:textSize="24sp"
-                android:textStyle="bold" />
+                android:textColor="#FFFFFF"
+                android:textSize="21sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.05"/>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_card_neon"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp"
-                android:text="v1.0 • BGMI 4.7"
-                android:textColor="@color/text_white"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:background="@drawable/bg_pill_inactive"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
+                android:text="BGMI EDITION"
+                android:textColor="#76FF03"
+                android:textSize="11sp"
+                android:textStyle="bold"/>
         </LinearLayout>
 
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="18dp"
+                android:paddingBottom="16dp">
+
+                <!-- COMPACT DEVICE + ANDROID MODE + SHIZUKU TOGGLE CARD -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_surface_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:id="@+id/tvDeviceInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Device: Detecting..."
+                        android:textColor="#E2E8F0"
+                        android:textSize="13sp"
+                        android:textStyle="bold"/>
+
+                    <!-- Android 6-10 vs Android 11-17 Selector -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btnModeLegacy"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:layout_marginEnd="6dp"
+                            android:background="@drawable/bg_pill_inactive"
+                            android:gravity="center"
+                            android:text="Android 6 - 10"
+                            android:textColor="#CBD5E1"
+                            android:textSize="12sp"
+                            android:textStyle="bold"/>
+
+                        <TextView
+                            android:id="@+id/btnModeModern"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:layout_marginStart="6dp"
+                            android:background="@drawable/bg_pill_active"
+                            android:gravity="center"
+                            android:text="Android 11 - 17"
+                            android:textColor="#090A0D"
+                            android:textSize="12sp"
+                            android:textStyle="bold"/>
+                    </LinearLayout>
+
+                    <!-- Shizuku Live Red/Green Switch Row -->
+                    <LinearLayout
+                        android:id="@+id/shizukuRow"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Shizuku Permission"
+                                android:textColor="#FFFFFF"
+                                android:textSize="14sp"
+                                android:textStyle="bold"/>
+
+                            <TextView
+                                android:id="@+id/tvShizukuSub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Tap switch to grant permission"
+                                android:textColor="#94A3B8"
+                                android:textSize="11sp"/>
+                        </LinearLayout>
+
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/swShizuku"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checked="false"/>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- CLEAN GRAPHICS SETTINGS CARD -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:background="@drawable/bg_surface_card"
+                    android:orientation="vertical"
+                    android:padding="16dp">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="GRAPHICS ENGINE"
+                        android:textColor="#76FF03"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        android:letterSpacing="0.06"/>
+
+                    <!-- Resolution -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Resolution"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp"/>
+
+                    <Spinner
+                        android:id="@+id/spResolution"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_dropdown_dark"
+                        android:popupBackground="#181B20"/>
+
+                    <!-- Graphics Quality -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Graphics Quality"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp"/>
+
+                    <Spinner
+                        android:id="@+id/spGraphics"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_dropdown_dark"
+                        android:popupBackground="#181B20"/>
+
+                    <!-- Frame Rate -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Frame Rate"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp"/>
+
+                    <Spinner
+                        android:id="@+id/spFps"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_dropdown_dark"
+                        android:popupBackground="#181B20"/>
+
+                    <!-- Color Style -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="Color Style"
+                        android:textColor="#94A3B8"
+                        android:textSize="12sp"/>
+
+                    <Spinner
+                        android:id="@+id/spStyle"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_dropdown_dark"
+                        android:popupBackground="#181B20"/>
+                </LinearLayout>
+
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- SINGLE DYNAMIC ACTION BUTTON -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_card_neon"
-            android:orientation="vertical"
-            android:padding="16dp"
-            android:layout_marginBottom="14dp">
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="14dp"
+            android:background="#090A0D">
+
+            <Button
+                android:id="@+id/btnAction"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:background="@drawable/bg_btn_primary"
+                android:text="APPLY SETTINGS TO GAME"
+                android:textColor="#090A0D"
+                android:textSize="15sp"
+                android:textStyle="bold"/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- 2.5 SECOND GAMING LAUNCH OVERLAY -->
+    <FrameLayout
+        android:id="@+id/launchOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#F2090A0D"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ProgressBar
+                android:id="@+id/pbLaunch"
+                style="?android:attr/progressBarStyleLarge"
+                android:layout_width="86dp"
+                android:layout_height="86dp"
+                android:indeterminateTint="#76FF03"/>
 
             <TextView
-                android:id="@+id/tvDeviceInfo"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Device: Detecting..."
-                android:textColor="@color/text_white"
-                android:textSize="14sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="18dp"
+                android:text="OPTIMIZING &amp; LAUNCHING BGMI"
+                android:textColor="#76FF03"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.06"/>
 
             <TextView
-                android:id="@+id/tvEngineStatus"
-                android:layout_width="match_parent"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Engine Mode: Checking..."
-                android:textColor="@color/neon_green"
-                android:textSize="13sp" />
-
-            <Button
-                android:id="@+id/btnGrantAccess"
-                android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:layout_marginTop="10dp"
-                android:backgroundTint="@color/neon_green"
-                android:text="Grant Shizuku / Storage Access"
-                android:textColor="@color/bg_black"
-                android:textSize="12sp"
-                android:textStyle="bold" />
+                android:text="Applying Live Engine Config..."
+                android:textColor="#94A3B8"
+                android:textSize="12sp"/>
         </LinearLayout>
+    </FrameLayout>
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="ONE-TAP PRO PRESETS"
-            android:textColor="@color/text_gray"
-            android:textSize="12sp"
-            android:textStyle="bold"
-            android:layout_marginBottom="8dp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_marginBottom="16dp">
-
-            <Button
-                android:id="@+id/btnPreset60"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="6dp"
-                android:backgroundTint="@color/card_dark"
-                android:text="Zero Lag 60"
-                android:textColor="@color/neon_green"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnPreset90"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:layout_marginHorizontal="3dp"
-                android:backgroundTint="@color/card_dark"
-                android:text="Pro 90 FPS"
-                android:textColor="@color/neon_green"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/btnPreset120"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:layout_marginStart="6dp"
-                android:backgroundTint="@color/card_dark"
-                android:text="Ultra 120 FPS"
-                android:textColor="@color/neon_green"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_card_neon"
-            android:orientation="vertical"
-            android:padding="16dp"
-            android:layout_marginBottom="16dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="CUSTOM GRAPHICS ENGINE"
-                android:textColor="@color/neon_green"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="12dp" />
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Game Variant" android:textColor="@color/text_gray" android:textSize="12sp" />
-            <Spinner android:id="@+id/spGame" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="10dp" />
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Resolution" android:textColor="@color/text_gray" android:textSize="12sp" />
-            <Spinner android:id="@+id/spResolution" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="10dp" />
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Graphics Quality" android:textColor="@color/text_gray" android:textSize="12sp" />
-            <Spinner android:id="@+id/spGraphics" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="10dp" />
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Frame Rate (FPS Unlocker)" android:textColor="@color/text_gray" android:textSize="12sp" />
-            <Spinner android:id="@+id/spFps" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="10dp" />
-
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Color Style" android:textColor="@color/text_gray" android:textSize="12sp" />
-            <Spinner android:id="@+id/spStyle" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginBottom="10dp" />
-
-            <Switch
-                android:id="@+id/swShadow"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:checked="false"
-                android:text="Enable Shadows (Disable for Max FPS)"
-                android:textColor="@color/text_white" />
-
-            <Switch
-                android:id="@+id/swZeroLag"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:checked="true"
-                android:text="Zero-Lag Optimization Profile"
-                android:textColor="@color/text_white" />
-        </LinearLayout>
-
-        <Button
-            android:id="@+id/btnApply"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:backgroundTint="@color/neon_green"
-            android:text="APPLY SETTINGS TO GAME"
-            android:textColor="@color/bg_black"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnLaunch"
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginTop="10dp"
-            android:backgroundTint="@color/card_dark"
-            android:text="LAUNCH GAME"
-            android:textColor="@color/neon_green"
-            android:textSize="14sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/tvLog"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="Status: Ready to apply."
-            android:textColor="@color/text_gray"
-            android:textSize="12sp" />
-
-    </LinearLayout>
-</ScrollView>
+</FrameLayout>
