@@ -68,10 +68,14 @@ public class MainActivity extends AppCompatActivity {
             "Default", "640x480", "768x480", "800x600", "960x540",
             "1024x576", "1280x720", "1366x768", "1440x810", "1600x900", "1920x1080"
     };
+    private static final int REQ_PICK_AIR_ZIP = 3003;
+    private android.net.Uri selectedAirZipUri = null;
+    private String selectedAirZipName = "";
+
     private final String[] gfxLabels = {
-            "Super Smooth", "Smooth", "Balanced", "HD", "HDR"
+            "Air Exclusive (Beta)", "Super Smooth", "Smooth", "Balanced", "HD", "HDR"
     };
-    private final int[] gfxVals = {1, 2, 3, 4, 5};
+    private final int[] gfxVals = {0, 1, 2, 3, 4, 5};
 
     private final String[] fpsLabels = {
             "30 FPS", "40 FPS", "60 FPS", "90 FPS", "120 FPS"
@@ -179,6 +183,9 @@ public class MainActivity extends AppCompatActivity {
             updateGridLabels();
             syncApplyButtonState();
             saveUserSelections();
+            if (idxGraphics == 0) {
+                openAirPackFilePicker();
+            }
         }));
 
         findViewById(R.id.cardFps).setOnClickListener(v -> showCustomFrameRateDialog());
@@ -544,6 +551,8 @@ public class MainActivity extends AppCompatActivity {
                     swAntiAliasing.setChecked(false);
                     updateAdvanceUI();
                     setAppliedVisualState(false);
+                    selectedAirZipUri = null;
+                    selectedAirZipName = "";
                     clearUserSelections();
                     Toast.makeText(this, "Game config reset to Default!", Toast.LENGTH_SHORT).show();
                 });
@@ -641,6 +650,54 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void openAirPackFilePicker() {
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Air Exclusive (Beta)")
+                .setMessage("Select your Potato Graphics (.zip) file. Version will be matched against installed BGMI before deploying the .pak file.")
+                .setPositiveButton("SELECT FILE", (d, w) -> {
+                    try {
+                        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                        intent.setType("application/zip");
+                        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+                        startActivityForResult(intent, REQ_PICK_AIR_ZIP);
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Unable to open file picker", Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private String getBgmiVersionName() {
+        try {
+            android.content.pm.PackageInfo pInfo = getPackageManager().getPackageInfo(BGMI_PKG, 0);
+            return pInfo.versionName != null ? pInfo.versionName : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_AIR_ZIP && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            selectedAirZipUri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(selectedAirZipUri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignored) {}
+            String name = "Selected Pack";
+            try (android.database.Cursor c = getContentResolver().query(selectedAirZipUri, null, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0 && c.getString(idx) != null) name = c.getString(idx);
+                }
+            } catch (Exception ignored) {}
+            selectedAirZipName = name;
+            Toast.makeText(this, "Pack selected: " + selectedAirZipName + " — Tap APPLY SETTINGS TO GAME", Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void handleApplySettings() {
         if (isModernAndroidMode) {
             if (!isShizukuRunning()) {
@@ -666,9 +723,17 @@ public class MainActivity extends AppCompatActivity {
         btnAction.setEnabled(false);
         tvActionBtnText.setText("APPLYING LIVE PATCH...");
 
+        final boolean isAirExclusive = (idxGraphics == 0);
+        final String bgmiVersion = getBgmiVersionName();
+        final android.net.Uri airUri = selectedAirZipUri;
+
         new Thread(() -> {
             try {
-                ConfigEngine.patchAndApplyLive(this, BGMI_PKG, selectedRes, gfx, fps, style, isShadowEnabled, selectedAaMode, isModernAndroidMode);
+                if (isAirExclusive) {
+                    ConfigEngine.deployAirExclusiveZip(this, BGMI_PKG, airUri, bgmiVersion, isModernAndroidMode);
+                }
+                int effectiveGfx = isAirExclusive ? 1 : gfx;
+                ConfigEngine.patchAndApplyLive(this, BGMI_PKG, selectedRes, effectiveGfx, fps, style, isShadowEnabled, selectedAaMode, isModernAndroidMode);
                 runOnUiThread(() -> {
                     btnAction.setEnabled(true);
                     lastAppliedSignature = getCurrentSelectionSignature();

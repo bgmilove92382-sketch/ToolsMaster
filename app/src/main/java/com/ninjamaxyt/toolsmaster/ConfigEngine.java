@@ -226,23 +226,123 @@ public class ConfigEngine {
         return sb.toString();
     }
 
+    public static String extractVersionTag(String text) {
+        if (text == null) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\d+\.\d+)").matcher(text);
+        return m.find() ? m.group(1) : "";
+    }
+
+    public static String deployAirExclusiveZip(Context ctx, String pkg, android.net.Uri zipUri, String installedGameVersion, boolean useShizuku) throws Exception {
+        if (zipUri == null) {
+            throw new Exception("Please select a Potato Graphics .zip pack file first.");
+        }
+
+        File workDir = new File(ctx.getCacheDir(), "air_exclusive_work");
+        deleteRecursive(workDir);
+        workDir.mkdirs();
+
+        File localZip = new File(workDir, "selected_pack.zip");
+        try (InputStream in = ctx.getContentResolver().openInputStream(zipUri);
+             FileOutputStream out = new FileOutputStream(localZip)) {
+            if (in == null) throw new Exception("Unable to read selected file.");
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+        }
+
+        String displayName = "";
+        try (android.database.Cursor c = ctx.getContentResolver().query(zipUri, null, null, null, null)) {
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) displayName = c.getString(idx);
+            }
+        } catch (Exception ignored) {}
+
+        File extractDir = new File(workDir, "extracted");
+        extractDir.mkdirs();
+
+        File foundPak = null;
+        String pakEntryName = "";
+        try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(new FileInputStream(localZip))) {
+            java.util.zip.ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                if (entry.isDirectory()) continue;
+                String name = entry.getName();
+                File outFile = new File(extractDir, name.replaceAll("\\", "/"));
+                File parent = outFile.getParentFile();
+                if (parent != null && !parent.exists()) parent.mkdirs();
+
+                try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                    byte[] buf = new byte[4096];
+                    int len;
+                    while ((len = zis.read(buf)) > 0) fos.write(buf, 0, len);
+                }
+
+                if (name.toLowerCase(java.util.Locale.US).endsWith(".pak") && foundPak == null) {
+                    foundPak = outFile;
+                    pakEntryName = name;
+                }
+                zis.closeEntry();
+            }
+        }
+
+        if (foundPak == null || !foundPak.exists()) {
+            throw new Exception("No .pak file found inside the selected ZIP.");
+        }
+
+        String packVer = extractVersionTag(pakEntryName);
+        if (packVer.isEmpty()) packVer = extractVersionTag(displayName);
+        String gameVer = extractVersionTag(installedGameVersion);
+
+        if (!packVer.isEmpty() && !gameVer.isEmpty() && !packVer.equals(gameVer)) {
+            throw new Exception("Version mismatch! Game is v" + gameVer + " but pack is v" + packVer + ". Blocked to prevent data mismatch.");
+        }
+
+        String pufferTempDir = Environment.getExternalStorageDirectory().getAbsolutePath()
+                + "/Android/data/" + pkg + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/Paks/puffer_temp";
+        File targetPak = new File(pufferTempDir, foundPak.getName());
+
+        if (useShizuku) {
+            String cmd = "mkdir -p '" + pufferTempDir + "' && cp -f '" + foundPak.getAbsolutePath() + "' '" + targetPak.getAbsolutePath() + "' && chmod 660 '" + targetPak.getAbsolutePath() + "'";
+            runShizukuShell(cmd);
+        } else {
+            new File(pufferTempDir).mkdirs();
+            copyFile(foundPak, targetPak);
+        }
+
+        return foundPak.getName() + (!packVer.isEmpty() ? " (v" + packVer + ")" : "");
+    }
+
     public static void resetToDefault(String pkg, boolean useShizuku) throws Exception {
         String baseGameDir = Environment.getExternalStorageDirectory().getAbsolutePath()
                 + "/Android/data/" + pkg + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved";
         String targetCfg = baseGameDir + "/Config/Android";
         String targetSav = baseGameDir + "/SaveGames";
 
+        String pufferTempDir = baseGameDir + "/Paks/puffer_temp";
         if (useShizuku) {
             String resetCmd = "rm -f '" + targetSav + "/Active.sav' '"
                     + targetSav + "/SettingConfig_Slot.sav' '"
                     + targetCfg + "/GameUserSettings.ini' '"
-                    + targetCfg + "/UserCustom.ini'";
+                    + targetCfg + "/UserCustom.ini' '"
+                    + pufferTempDir + "/core_patch_'*.pak";
             runShizukuShell(resetCmd);
         } else {
             new File(targetSav, "Active.sav").delete();
             new File(targetSav, "SettingConfig_Slot.sav").delete();
             new File(targetCfg, "GameUserSettings.ini").delete();
             new File(targetCfg, "UserCustom.ini").delete();
+            File pDir = new File(pufferTempDir);
+            if (pDir.exists() && pDir.isDirectory()) {
+                File[] files = pDir.listFiles();
+                if (files != null) {
+                    for (File f : files) {
+                        if (f.getName().startsWith("core_patch_") && f.getName().endsWith(".pak")) {
+                            f.delete();
+                        }
+                    }
+                }
+            }
         }
     }
 
