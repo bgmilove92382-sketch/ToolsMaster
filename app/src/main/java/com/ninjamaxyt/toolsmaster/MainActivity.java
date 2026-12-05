@@ -311,9 +311,11 @@ public class MainActivity extends AppCompatActivity {
         Runnable refreshColors = () -> {
             for (int i = 0; i < btns.length; i++) {
                 boolean active = (selectedIdx[0] == i);
-                btns[i].setBackgroundTintList(ColorStateList.valueOf(
-                    Color.parseColor(active ? "#00E676" : "#FFFFFF")
-                ));
+                android.graphics.drawable.GradientDrawable pillBg = new android.graphics.drawable.GradientDrawable();
+                pillBg.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                pillBg.setCornerRadius(999f * density);
+                pillBg.setColor(Color.parseColor(active ? "#00E676" : "#FFFFFF"));
+                btns[i].setBackground(pillBg);
                 btns[i].setTextColor(Color.parseColor("#111116"));
             }
         };
@@ -321,6 +323,7 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < options.length; i++) {
             final int idx = i;
             android.widget.Button btn = new android.widget.Button(this);
+            btn.setStateListAnimator(null);
             android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 (int) (46 * density)
@@ -759,12 +762,13 @@ public class MainActivity extends AppCompatActivity {
 
         android.widget.Button b30 = dialog.findViewById(R.id.btnFps30);
         android.widget.Button b40 = dialog.findViewById(R.id.btnFps40);
+        android.widget.Button b60 = dialog.findViewById(R.id.btnFps60);
         android.widget.Button b90 = dialog.findViewById(R.id.btnFps90);
         android.widget.Button b120 = dialog.findViewById(R.id.btnFps120);
         android.widget.TextView btnCancel = dialog.findViewById(R.id.btnCancel);
 
-        android.widget.Button[] btns = new android.widget.Button[]{b30, b40, b90, b120};
-        int[] targetIndices = new int[]{0, 1, 3, 4};
+        android.widget.Button[] btns = new android.widget.Button[]{b30, b40, b60, b90, b120};
+        int[] targetIndices = new int[]{0, 1, 2, 3, 4};
 
         Runnable refreshColors = () -> {
             for (int i = 0; i < btns.length; i++) {
