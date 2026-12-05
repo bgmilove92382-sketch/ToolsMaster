@@ -20,47 +20,38 @@ import rikka.shizuku.Shizuku;
 public class ConfigEngine {
 
     private static final Map<String, String> RES_QUALITY_MAP = new HashMap<>();
-    private static final Map<String, String> RES_CVAR_MAP = new HashMap<>();
+    private static final Map<String, String> RES_SCALE_MAP = new HashMap<>();
 
     static {
         RES_QUALITY_MAP.put("640x480", "50");
-        RES_CVAR_MAP.put("640x480", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.60"));
+        RES_SCALE_MAP.put("640x480", "0.60");
 
         RES_QUALITY_MAP.put("768x480", "60");
-        RES_CVAR_MAP.put("768x480", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.65"));
+        RES_SCALE_MAP.put("768x480", "0.65");
 
         RES_QUALITY_MAP.put("800x600", "70");
-        RES_CVAR_MAP.put("800x600", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.70"));
+        RES_SCALE_MAP.put("800x600", "0.70");
 
         RES_QUALITY_MAP.put("960x540", "80");
-        RES_CVAR_MAP.put("960x540", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.75"));
+        RES_SCALE_MAP.put("960x540", "0.75");
 
         RES_QUALITY_MAP.put("1024x576", "90");
-        RES_CVAR_MAP.put("1024x576", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=0.80"));
+        RES_SCALE_MAP.put("1024x576", "0.80");
 
         RES_QUALITY_MAP.put("1280x720", "100");
-        RES_CVAR_MAP.put("1280x720", "");
+        RES_SCALE_MAP.put("1280x720", "1.0");
 
         RES_QUALITY_MAP.put("1366x768", "105");
-        RES_CVAR_MAP.put("1366x768", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=1.15"));
+        RES_SCALE_MAP.put("1366x768", "1.15");
 
         RES_QUALITY_MAP.put("1440x810", "110");
-        RES_CVAR_MAP.put("1440x810", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=1.30"));
+        RES_SCALE_MAP.put("1440x810", "1.30");
 
         RES_QUALITY_MAP.put("1600x900", "115");
-        RES_CVAR_MAP.put("1600x900", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=1.35"));
+        RES_SCALE_MAP.put("1600x900", "1.35");
 
         RES_QUALITY_MAP.put("1920x1080", "120");
-        RES_CVAR_MAP.put("1920x1080", "+CVars=" + encodeCvar("r.MobileContentScaleFactor=1.40"));
-    }
-
-    private static String encodeCvar(String plain) {
-        StringBuilder sb = new StringBuilder();
-        byte[] bytes = plain.getBytes(StandardCharsets.US_ASCII);
-        for (byte b : bytes) {
-            sb.append(String.format("%02X", (b ^ 0x79) & 0xFF));
-        }
-        return sb.toString();
+        RES_SCALE_MAP.put("1920x1080", "1.40");
     }
 
     // aaMode: 0 = Default, 1 = 2x, 2 = 4x
@@ -75,21 +66,25 @@ public class ConfigEngine {
         workDir.mkdirs();
 
         File localSav = new File(workDir, "Active.sav");
+        File localSlotSav = new File(workDir, "SettingConfig_Slot.sav");
         File localGus = new File(workDir, "GameUserSettings.ini");
         File localUserCustom = new File(workDir, "UserCustom.ini");
 
         if (useShizuku) {
             String pullCmd = "mkdir -p '" + workDir.getAbsolutePath() + "' && "
                     + "(cp -f '" + targetSav + "/Active.sav' '" + localSav.getAbsolutePath() + "' 2>/dev/null || true) && "
+                    + "(cp -f '" + targetSav + "/SettingConfig_Slot.sav' '" + localSlotSav.getAbsolutePath() + "' 2>/dev/null || true) && "
                     + "(cp -f '" + targetCfg + "/GameUserSettings.ini' '" + localGus.getAbsolutePath() + "' 2>/dev/null || true) && "
                     + "(cp -f '" + targetCfg + "/UserCustom.ini' '" + localUserCustom.getAbsolutePath() + "' 2>/dev/null || true) && "
                     + "chmod -R 777 '" + workDir.getAbsolutePath() + "'";
             runShizukuShell(pullCmd);
         } else {
             File extSav = new File(targetSav, "Active.sav");
+            File extSlotSav = new File(targetSav, "SettingConfig_Slot.sav");
             File extGus = new File(targetCfg, "GameUserSettings.ini");
             File extUc = new File(targetCfg, "UserCustom.ini");
             if (extSav.exists()) copyFile(extSav, localSav);
+            if (extSlotSav.exists()) copyFile(extSlotSav, localSlotSav);
             if (extGus.exists()) copyFile(extGus, localGus);
             if (extUc.exists()) copyFile(extUc, localUserCustom);
         }
@@ -98,17 +93,19 @@ public class ConfigEngine {
                 ? readFileBytes(localSav)
                 : readAssetBytes(ctx, "Active.sav");
 
+        patchAllSavProperties(savBytes, gfx, fps, style);
+        writeBytes(localSav, savBytes);
+
+        // Also sync SettingConfig_Slot.sav so BGMI doesn't revert from slot backup on launch
+        byte[] slotBytes = localSlotSav.exists() && localSlotSav.length() > 100
+                ? readFileBytes(localSlotSav)
+                : savBytes.clone();
+        patchAllSavProperties(slotBytes, gfx, fps, style);
+        writeBytes(localSlotSav, slotBytes);
+
         byte[] gusBytes = localGus.exists() && localGus.length() > 20
                 ? readFileBytes(localGus)
                 : readAssetBytes(ctx, "GameUserSettings.ini");
-
-        patchSavIntPropertyDynamic(savBytes, "BattleFPS", fps);
-        patchSavIntPropertyDynamic(savBytes, "BattleRenderQuality", gfx);
-        patchSavIntPropertyDynamic(savBytes, "LobbyRenderQuality", gfx);
-        patchSavIntPropertyDynamic(savBytes, "BattleStyle", style);
-        patchSavIntPropertyDynamic(savBytes, "BattleRenderStyle", style);
-        patchSavIntPropertyDynamic(savBytes, "LobbyRenderStyle", style);
-        writeBytes(localSav, savBytes);
 
         boolean applyResolution = resolution != null && RES_QUALITY_MAP.containsKey(resolution);
         boolean applyAdvance = shadowEnable || aaMode > 0;
@@ -124,12 +121,36 @@ public class ConfigEngine {
 
             String ucText = (localUserCustom.exists() && localUserCustom.length() > 10)
                     ? new String(readFileBytes(localUserCustom), StandardCharsets.UTF_8)
-                    : "[UserCustom DeviceProfile]\n";
+                    : "[UserCustom DeviceProfile]\n\n[BackUp DeviceProfile]\n";
 
             if (applyResolution) {
-                ucText = updateUserCustomResolutionCvar(ucText, RES_CVAR_MAP.get(resolution));
+                String scale = RES_SCALE_MAP.get(resolution);
+                ucText = upsertInBothProfiles(ucText, "r.MobileContentScaleFactor", scale);
             }
-            ucText = updateUserCustomAdvanceCvars(ucText, shadowEnable, aaMode);
+
+            if (shadowEnable) {
+                ucText = upsertInBothProfiles(ucText, "r.UserShadowSwitch", "1");
+                ucText = upsertInBothProfiles(ucText, "r.ShadowQuality", "1");
+                ucText = upsertInBothProfiles(ucText, "r.Shadow.MaxCSMResolution", "1024");
+                ucText = upsertInBothProfiles(ucText, "r.Shadow.CSM.MaxMobileCascades", "2");
+                ucText = upsertInBothProfiles(ucText, "r.Shadow.DistanceScale", "0.5");
+                ucText = upsertInBothProfiles(ucText, "r.Mobile.DynamicObjectShadow", "1");
+            }
+
+            if (aaMode == 1) {
+                ucText = upsertInBothProfiles(ucText, "r.UserMSAASetting", "1");
+                ucText = upsertInBothProfiles(ucText, "r.UserMSAAValue", "2");
+                ucText = upsertInBothProfiles(ucText, "r.DefaultFeature.AntiAliasing", "3.0");
+                ucText = upsertInBothProfiles(ucText, "r.MobileMSAA", "2.0");
+                ucText = upsertInBothProfiles(ucText, "r.MSAACount", "2.0");
+            } else if (aaMode == 2) {
+                ucText = upsertInBothProfiles(ucText, "r.UserMSAASetting", "1");
+                ucText = upsertInBothProfiles(ucText, "r.UserMSAAValue", "4");
+                ucText = upsertInBothProfiles(ucText, "r.DefaultFeature.AntiAliasing", "3.0");
+                ucText = upsertInBothProfiles(ucText, "r.MobileMSAA", "2.0");
+                ucText = upsertInBothProfiles(ucText, "r.MSAACount", "4.0");
+            }
+
             writeBytes(localUserCustom, ucText.getBytes(StandardCharsets.UTF_8));
         }
 
@@ -137,7 +158,8 @@ public class ConfigEngine {
             StringBuilder pushCmd = new StringBuilder();
             pushCmd.append("mkdir -p '").append(targetSav).append("' '").append(targetCfg).append("' && ");
             pushCmd.append("cp -f '").append(localSav.getAbsolutePath()).append("' '").append(targetSav).append("/Active.sav' && ");
-            pushCmd.append("chmod 660 '").append(targetSav).append("/Active.sav'");
+            pushCmd.append("cp -f '").append(localSlotSav.getAbsolutePath()).append("' '").append(targetSav).append("/SettingConfig_Slot.sav' && ");
+            pushCmd.append("chmod 660 '").append(targetSav).append("/Active.sav' '").append(targetSav).append("/SettingConfig_Slot.sav'");
             if (applyResolution) {
                 pushCmd.append(" && cp -f '").append(localGus.getAbsolutePath()).append("' '").append(targetCfg).append("/GameUserSettings.ini'");
                 pushCmd.append(" && chmod 660 '").append(targetCfg).append("/GameUserSettings.ini'");
@@ -150,6 +172,7 @@ public class ConfigEngine {
         } else {
             new File(targetSav).mkdirs();
             copyFile(localSav, new File(targetSav, "Active.sav"));
+            copyFile(localSlotSav, new File(targetSav, "SettingConfig_Slot.sav"));
             if (applyResolution) {
                 new File(targetCfg).mkdirs();
                 copyFile(localGus, new File(targetCfg, "GameUserSettings.ini"));
@@ -161,6 +184,48 @@ public class ConfigEngine {
         }
     }
 
+    private static void patchAllSavProperties(byte[] data, int gfx, int fps, int style) {
+        patchSavIntPropertyDynamic(data, "BattleFPS", fps);
+        patchSavIntPropertyDynamic(data, "BattleRenderQuality", gfx);
+        patchSavIntPropertyDynamic(data, "LobbyRenderQuality", gfx);
+        patchSavIntPropertyDynamic(data, "ManorRenderQuality", gfx);
+        patchSavIntPropertyDynamic(data, "MainCityRenderQuality", gfx);
+        patchSavIntPropertyDynamic(data, "BattleStyle", style);
+        patchSavIntPropertyDynamic(data, "BattleRenderStyle", style);
+        patchSavIntPropertyDynamic(data, "LobbyRenderStyle", style);
+    }
+
+    private static String upsertInBothProfiles(String ucText, String key, String value) {
+        // Remove any hex-encoded duplicate CVars for this key so plain lines take effect cleanly
+        String encodedPrefix = encodeCvar(key + "=");
+        ucText = ucText.replaceAll("(?m)^\\+CVars=" + encodedPrefix + ".*\r?\n?", "");
+
+        // Remove all existing plain occurrences across both [UserCustom DeviceProfile] and [BackUp DeviceProfile]
+        String plainRegex = "(?m)^" + java.util.regex.Pattern.quote(key) + "=.*\r?\n?";
+        ucText = ucText.replaceAll(plainRegex, "");
+
+        String line = key + "=" + value;
+        if (ucText.contains("[UserCustom DeviceProfile]")) {
+            ucText = ucText.replace("[UserCustom DeviceProfile]", "[UserCustom DeviceProfile]\n" + line);
+        } else {
+            ucText = "[UserCustom DeviceProfile]\n" + line + "\n" + ucText;
+        }
+
+        if (ucText.contains("[BackUp DeviceProfile]")) {
+            ucText = ucText.replace("[BackUp DeviceProfile]", "[BackUp DeviceProfile]\n" + line);
+        }
+        return ucText;
+    }
+
+    private static String encodeCvar(String plain) {
+        StringBuilder sb = new StringBuilder();
+        byte[] bytes = plain.getBytes(StandardCharsets.US_ASCII);
+        for (byte b : bytes) {
+            sb.append(String.format("%02X", (b ^ 0x79) & 0xFF));
+        }
+        return sb.toString();
+    }
+
     public static void resetToDefault(String pkg, boolean useShizuku) throws Exception {
         String baseGameDir = Environment.getExternalStorageDirectory().getAbsolutePath()
                 + "/Android/data/" + pkg + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved";
@@ -169,11 +234,13 @@ public class ConfigEngine {
 
         if (useShizuku) {
             String resetCmd = "rm -f '" + targetSav + "/Active.sav' '"
+                    + targetSav + "/SettingConfig_Slot.sav' '"
                     + targetCfg + "/GameUserSettings.ini' '"
                     + targetCfg + "/UserCustom.ini'";
             runShizukuShell(resetCmd);
         } else {
             new File(targetSav, "Active.sav").delete();
+            new File(targetSav, "SettingConfig_Slot.sav").delete();
             new File(targetCfg, "GameUserSettings.ini").delete();
             new File(targetCfg, "UserCustom.ini").delete();
         }
@@ -216,56 +283,6 @@ public class ConfigEngine {
             return ini.replace(section, section + "\n" + replacement);
         }
         return ini + "\n" + section + "\n" + replacement + "\n";
-    }
-
-    private static String updateUserCustomResolutionCvar(String ucText, String newCvarLine) {
-        ucText = ucText.replaceAll("(?m)^\\+CVars=0B5734161B10151C3A16170D1C170D2A.*\r?\n?", "");
-        if (newCvarLine == null || newCvarLine.isEmpty()) {
-            return ucText;
-        }
-        if (ucText.contains("[UserCustom DeviceProfile]")) {
-            return ucText.replace("[UserCustom DeviceProfile]", "[UserCustom DeviceProfile]\n" + newCvarLine);
-        }
-        return ucText + "\n[UserCustom DeviceProfile]\n" + newCvarLine + "\n";
-    }
-
-    private static String updateUserCustomAdvanceCvars(String ucText, boolean shadowEnable, int aaMode) {
-        String[] prefixes = new String[]{
-                encodeCvar("r.UserShadowSwitch="),
-                encodeCvar("r.ShadowQuality="),
-                encodeCvar("r.UserMSAASetting="),
-                encodeCvar("r.UserMSAAValue="),
-                encodeCvar("r.MSAACount="),
-                encodeCvar("r.MobileMSAA="),
-                encodeCvar("r.DefaultFeature.AntiAliasing=")
-        };
-        for (String p : prefixes) {
-            ucText = ucText.replaceAll("(?m)^\\+CVars=" + p + ".*\r?\n?", "");
-        }
-
-        StringBuilder block = new StringBuilder();
-        if (shadowEnable) {
-            block.append("+CVars=").append(encodeCvar("r.UserShadowSwitch=1")).append("\n");
-        }
-        if (aaMode == 1) {
-            block.append("+CVars=").append(encodeCvar("r.DefaultFeature.AntiAliasing=3.0")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.MobileMSAA=2.0")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.UserMSAASetting=1")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.UserMSAAValue=2")).append("\n");
-        } else if (aaMode == 2) {
-            block.append("+CVars=").append(encodeCvar("r.DefaultFeature.AntiAliasing=3.0")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.MobileMSAA=2.0")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.UserMSAASetting=1")).append("\n");
-            block.append("+CVars=").append(encodeCvar("r.UserMSAAValue=4")).append("\n");
-        }
-
-        if (block.length() == 0) {
-            return ucText;
-        }
-        if (ucText.contains("[UserCustom DeviceProfile]")) {
-            return ucText.replace("[UserCustom DeviceProfile]", "[UserCustom DeviceProfile]\n" + block.toString().trim());
-        }
-        return ucText + "\n[UserCustom DeviceProfile]\n" + block;
     }
 
     private static void runShizukuShell(String command) throws Exception {
