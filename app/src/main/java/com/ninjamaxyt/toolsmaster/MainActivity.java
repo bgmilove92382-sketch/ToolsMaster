@@ -288,14 +288,64 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showOptionPicker(String title, String[] options, int currentIndex, OnPickCallback callback) {
-        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-                .setTitle(title)
-                .setSingleChoiceItems(options, currentIndex, (dialog, which) -> {
-                    callback.onPicked(which);
-                    dialog.dismiss();
-                })
-                .setNegativeButton("CANCEL", null)
-                .show();
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_option_buttons);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            dialog.getWindow().setLayout(
+                (int) (getResources().getDisplayMetrics().widthPixels * 0.88),
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+        }
+
+        TextView tvTitle = dialog.findViewById(R.id.tvPickerTitle);
+        android.widget.LinearLayout container = dialog.findViewById(R.id.llOptionButtonsContainer);
+        TextView btnCancel = dialog.findViewById(R.id.btnPickerCancel);
+        if (tvTitle != null) tvTitle.setText(title);
+
+        final int[] selectedIdx = new int[]{currentIndex};
+        android.widget.Button[] btns = new android.widget.Button[options.length];
+        float density = getResources().getDisplayMetrics().density;
+
+        Runnable refreshColors = () -> {
+            for (int i = 0; i < btns.length; i++) {
+                boolean active = (selectedIdx[0] == i);
+                btns[i].setBackgroundTintList(ColorStateList.valueOf(
+                    Color.parseColor(active ? "#00E676" : "#FFFFFF")
+                ));
+                btns[i].setTextColor(Color.parseColor("#111116"));
+            }
+        };
+
+        for (int i = 0; i < options.length; i++) {
+            final int idx = i;
+            android.widget.Button btn = new android.widget.Button(this);
+            android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                (int) (46 * density)
+            );
+            lp.bottomMargin = (int) (10 * density);
+            btn.setLayoutParams(lp);
+            btn.setGravity(android.view.Gravity.CENTER);
+            btn.setText(options[i]);
+            btn.setAllCaps(false);
+            btn.setTextSize(15f);
+            btn.setTypeface(null, android.graphics.Typeface.BOLD);
+
+            btn.setOnClickListener(v -> {
+                selectedIdx[0] = idx;
+                refreshColors.run();
+                callback.onPicked(idx);
+                v.postDelayed(dialog::dismiss, 180);
+            });
+            btns[i] = btn;
+            container.addView(btn);
+        }
+
+        refreshColors.run();
+        if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
     }
 
     private void populateDeviceSpecs() {
