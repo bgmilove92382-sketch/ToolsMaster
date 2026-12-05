@@ -101,6 +101,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        setupBottomSections();
 
         gatewayContainer = findViewById(R.id.gatewayContainer);
         dashboardContainer = findViewById(R.id.dashboardContainer);
@@ -901,4 +902,68 @@ public class MainActivity extends AppCompatActivity {
         if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
         dialog.show();
     }
+
+    private void setupBottomSections() {
+        android.view.View infoSec = findViewById(R.id.infoSectionContainer);
+        android.view.View bgmiSec = findViewById(R.id.bgmiSectionContainer);
+        android.view.View perfSec = findViewById(R.id.performanceSectionContainer);
+        android.view.View modSec = findViewById(R.id.modulesSectionContainer);
+
+        android.widget.Button bInfo = findViewById(R.id.tabInfo);
+        android.widget.Button bBgmi = findViewById(R.id.tabBgmi);
+        android.widget.Button bPerf = findViewById(R.id.tabPerformance);
+        android.widget.Button bMod = findViewById(R.id.tabModules);
+
+        if (infoSec == null || bgmiSec == null || perfSec == null || modSec == null) return;
+
+        populateInfoSection();
+
+        android.view.View.OnClickListener switcher = v -> {
+            infoSec.setVisibility(v.getId() == R.id.tabInfo ? android.view.View.VISIBLE : android.view.View.GONE);
+            bgmiSec.setVisibility(v.getId() == R.id.tabBgmi ? android.view.View.VISIBLE : android.view.View.GONE);
+            perfSec.setVisibility(v.getId() == R.id.tabPerformance ? android.view.View.VISIBLE : android.view.View.GONE);
+            modSec.setVisibility(v.getId() == R.id.tabModules ? android.view.View.VISIBLE : android.view.View.GONE);
+            if (v.getId() == R.id.tabInfo) {
+                populateInfoSection();
+            }
+        };
+
+        if (bInfo != null) bInfo.setOnClickListener(switcher);
+        if (bBgmi != null) bBgmi.setOnClickListener(switcher);
+        if (bPerf != null) bPerf.setOnClickListener(switcher);
+        if (bMod != null) bMod.setOnClickListener(switcher);
+    }
+
+    private void populateInfoSection() {
+        android.widget.TextView tvShizuku = findViewById(R.id.tvShizukuStatusInfo);
+        android.widget.TextView tvDevice = findViewById(R.id.tvDeviceInfoDetails);
+
+        boolean shizukuReady = false;
+        try {
+            if (rikka.shizuku.Shizuku.pingBinder()) {
+                shizukuReady = rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED;
+            }
+        } catch (Throwable ignored) {}
+
+        if (tvShizuku != null) {
+            tvShizuku.setText("Shizuku Status: " + (shizukuReady ? "Connected & Granted" : "Not Connected / Permission Needed"));
+        }
+
+        if (tvDevice != null) {
+            android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+            if (am != null) am.getMemoryInfo(mi);
+            long totalRamGb = mi.totalMem / (1024L * 1024L * 1024L);
+
+            android.os.StatFs stat = new android.os.StatFs(android.os.Environment.getExternalStorageDirectory().getPath());
+            long availStorageGb = stat.getAvailableBytes() / (1024L * 1024L * 1024L);
+
+            String info = "Model: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL
+                    + "\nAndroid Version: " + android.os.Build.VERSION.RELEASE + " (SDK " + android.os.Build.VERSION.SDK_INT + ")"
+                    + "\nTotal RAM: " + totalRamGb + " GB"
+                    + "\nFree Storage: " + availStorageGb + " GB";
+            tvDevice.setText(info);
+        }
+    }
+
 }
