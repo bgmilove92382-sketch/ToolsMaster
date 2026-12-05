@@ -203,10 +203,10 @@ public class ConfigEngine {
     private static String upsertInBothProfiles(String ucText, String key, String value) {
         // Remove any hex-encoded duplicate CVars for this key so plain lines take effect cleanly
         String encodedPrefix = encodeCvar(key + "=");
-        ucText = ucText.replaceAll("(?m)^\\+CVars=" + encodedPrefix + ".*\r?\n?", "");
+        ucText = ucText.replaceAll("(?m)^\\+CVars=" + encodedPrefix + ".*\\r?\\n?", "");
 
         // Remove all existing plain occurrences across both [UserCustom DeviceProfile] and [BackUp DeviceProfile]
-        String plainRegex = "(?m)^" + java.util.regex.Pattern.quote(key) + "=.*\r?\n?";
+        String plainRegex = "(?m)^" + java.util.regex.Pattern.quote(key) + "=.*\\r?\\n?";
         ucText = ucText.replaceAll(plainRegex, "");
 
         String line = key + "=" + value;
@@ -233,7 +233,7 @@ public class ConfigEngine {
 
     public static String extractVersionTag(String text) {
         if (text == null) return "";
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\d+\.\d+)").matcher(text);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+\\.\\d+)").matcher(text);
         return m.find() ? m.group(1) : "";
     }
 
