@@ -698,4 +698,52 @@ public class MainActivity extends AppCompatActivity {
             Shizuku.removeRequestPermissionResultListener(shizukuPermListener);
         } catch (Throwable ignored) {}
     }
+
+    private void showCustomFrameRateDialog() {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        dialog.setContentView(R.layout.dialog_frame_rate);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+            dialog.getWindow().setLayout(
+                (int) (getResources().getDisplayMetrics().widthPixels * 0.88),
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+        }
+
+        android.widget.Button b30 = dialog.findViewById(R.id.btnFps30);
+        android.widget.Button b40 = dialog.findViewById(R.id.btnFps40);
+        android.widget.Button b90 = dialog.findViewById(R.id.btnFps90);
+        android.widget.Button b120 = dialog.findViewById(R.id.btnFps120);
+        android.widget.TextView btnCancel = dialog.findViewById(R.id.btnCancel);
+
+        android.widget.Button[] btns = new android.widget.Button[]{b30, b40, b90, b120};
+        int[] fpsVals = new int[]{3, 4, 7, 10};
+        String[] fpsLabels = new String[]{"30 FPS", "40 FPS", "90 FPS", "120 FPS"};
+
+        Runnable refreshColors = () -> {
+            for (int i = 0; i < btns.length; i++) {
+                boolean active = (selectedFps == fpsVals[i]);
+                btns[i].setBackgroundTintList(android.content.res.ColorStateList.valueOf(
+                    android.graphics.Color.parseColor(active ? "#00E676" : "#FFFFFF")
+                ));
+                btns[i].setTextColor(android.graphics.Color.parseColor("#111116"));
+            }
+        };
+        refreshColors.run();
+
+        for (int i = 0; i < btns.length; i++) {
+            final int idx = i;
+            btns[i].setOnClickListener(v -> {
+                selectedFps = fpsVals[idx];
+                refreshColors.run();
+                if (tvFpsValue != null) tvFpsValue.setText(fpsLabels[idx]);
+                v.postDelayed(dialog::dismiss, 180);
+            });
+        }
+
+        if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
+    }
+
 }
