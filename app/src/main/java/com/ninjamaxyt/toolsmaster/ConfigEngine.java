@@ -1,6 +1,9 @@
 package com.ninjamaxyt.toolsmaster;
 
 import android.content.Context;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
+import android.net.Uri;
 import android.os.Environment;
 
 import java.io.ByteArrayOutputStream;
@@ -14,6 +17,8 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 import rikka.shizuku.Shizuku;
 
@@ -232,9 +237,9 @@ public class ConfigEngine {
         return m.find() ? m.group(1) : "";
     }
 
-    public static String deployAirExclusiveZip(Context ctx, String pkg, android.net.Uri zipUri, String installedGameVersion, boolean useShizuku) throws Exception {
+    public static String deployAirExclusiveZip(Context ctx, String pkg, Uri zipUri, boolean useShizuku) throws Exception {
         if (zipUri == null) {
-            throw new Exception("Please select a Potato Graphics .zip pack file first.");
+            throw new Exception("Please select a Potato Graphics .zip file first.");
         }
 
         File workDir = new File(ctx.getCacheDir(), "air_exclusive_work");
@@ -244,31 +249,22 @@ public class ConfigEngine {
         File localZip = new File(workDir, "selected_pack.zip");
         try (InputStream in = ctx.getContentResolver().openInputStream(zipUri);
              FileOutputStream out = new FileOutputStream(localZip)) {
-            if (in == null) throw new Exception("Unable to read selected file.");
+            if (in == null) throw new Exception("Unable to read selected ZIP file.");
             byte[] buf = new byte[4096];
             int n;
             while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
         }
 
-        String displayName = "";
-        try (android.database.Cursor c = ctx.getContentResolver().query(zipUri, null, null, null, null)) {
-            if (c != null && c.moveToFirst()) {
-                int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
-                if (idx >= 0) displayName = c.getString(idx);
-            }
-        } catch (Exception ignored) {}
-
         File extractDir = new File(workDir, "extracted");
         extractDir.mkdirs();
 
         File foundPak = null;
-        String pakEntryName = "";
-        try (java.util.zip.ZipInputStream zis = new java.util.zip.ZipInputStream(new FileInputStream(localZip))) {
-            java.util.zip.ZipEntry entry;
+        try (ZipInputStream zis = new ZipInputStream(new FileInputStream(localZip))) {
+            ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
                 if (entry.isDirectory()) continue;
-                String name = entry.getName();
-                File outFile = new File(extractDir, name.replaceAll("\\", "/"));
+                String cleanName = entry.getName().replace("\\", "/");
+                File outFile = new File(extractDir, cleanName);
                 File parent = outFile.getParentFile();
                 if (parent != null && !parent.exists()) parent.mkdirs();
 
@@ -278,9 +274,8 @@ public class ConfigEngine {
                     while ((len = zis.read(buf)) > 0) fos.write(buf, 0, len);
                 }
 
-                if (name.toLowerCase(java.util.Locale.US).endsWith(".pak") && foundPak == null) {
+                if (cleanName.toLowerCase().endsWith(".pak") && foundPak == null) {
                     foundPak = outFile;
-                    pakEntryName = name;
                 }
                 zis.closeEntry();
             }
@@ -288,14 +283,6 @@ public class ConfigEngine {
 
         if (foundPak == null || !foundPak.exists()) {
             throw new Exception("No .pak file found inside the selected ZIP.");
-        }
-
-        String packVer = extractVersionTag(pakEntryName);
-        if (packVer.isEmpty()) packVer = extractVersionTag(displayName);
-        String gameVer = extractVersionTag(installedGameVersion);
-
-        if (!packVer.isEmpty() && !gameVer.isEmpty() && !packVer.equals(gameVer)) {
-            throw new Exception("Version mismatch! Game is v" + gameVer + " but pack is v" + packVer + ". Blocked to prevent data mismatch.");
         }
 
         String pufferTempDir = Environment.getExternalStorageDirectory().getAbsolutePath()
@@ -310,7 +297,7 @@ public class ConfigEngine {
             copyFile(foundPak, targetPak);
         }
 
-        return foundPak.getName() + (!packVer.isEmpty() ? " (v" + packVer + ")" : "");
+        return foundPak.getName();
     }
 
     public static void resetToDefault(String pkg, boolean useShizuku) throws Exception {

@@ -8,6 +8,8 @@ import android.animation.PropertyValuesHolder;
 import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -724,13 +726,12 @@ public class MainActivity extends AppCompatActivity {
         tvActionBtnText.setText("APPLYING LIVE PATCH...");
 
         final boolean isAirExclusive = (idxGraphics == 0);
-        final String bgmiVersion = getBgmiVersionName();
         final android.net.Uri airUri = selectedAirZipUri;
 
         new Thread(() -> {
             try {
                 if (isAirExclusive) {
-                    ConfigEngine.deployAirExclusiveZip(this, BGMI_PKG, airUri, bgmiVersion, isModernAndroidMode);
+                    ConfigEngine.deployAirExclusiveZip(this, BGMI_PKG, airUri, isModernAndroidMode);
                 }
                 int effectiveGfx = isAirExclusive ? 1 : gfx;
                 ConfigEngine.patchAndApplyLive(this, BGMI_PKG, selectedRes, effectiveGfx, fps, style, isShadowEnabled, selectedAaMode, isModernAndroidMode);
