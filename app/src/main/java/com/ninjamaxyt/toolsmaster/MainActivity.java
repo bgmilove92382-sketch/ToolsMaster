@@ -147,21 +147,22 @@ public class MainActivity extends AppCompatActivity {
             ivLogo.setImageDrawable(icon);
         } catch (Exception ignored) {}
 
+        loadUserSelections();
         populateDeviceSpecs();
         updateGridLabels();
-
-        isModernAndroidMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
         updateAndroidModeUI();
 
         btnModeLegacy.setOnClickListener(v -> {
             isModernAndroidMode = false;
             syncApplyButtonState();
+            saveUserSelections();
             updateAndroidModeUI();
         });
 
         btnModeModern.setOnClickListener(v -> {
             isModernAndroidMode = true;
             syncApplyButtonState();
+            saveUserSelections();
             updateAndroidModeUI();
         });
 
@@ -170,12 +171,14 @@ public class MainActivity extends AppCompatActivity {
             idxResolution = which;
             updateGridLabels();
             syncApplyButtonState();
+            saveUserSelections();
         }));
 
         findViewById(R.id.cardGraphics).setOnClickListener(v -> showOptionPicker("Select Graphics Quality", gfxLabels, idxGraphics, which -> {
             idxGraphics = which;
             updateGridLabels();
             syncApplyButtonState();
+            saveUserSelections();
         }));
 
         findViewById(R.id.cardFps).setOnClickListener(v -> showCustomFrameRateDialog());
@@ -184,6 +187,7 @@ public class MainActivity extends AppCompatActivity {
             idxStyle = which;
             updateGridLabels();
             syncApplyButtonState();
+            saveUserSelections();
         }));
 
         // Advance Graphics Card & Header Link
@@ -198,6 +202,7 @@ public class MainActivity extends AppCompatActivity {
             isShadowEnabled = isChecked;
             updateAdvanceUI();
             syncApplyButtonState();
+            saveUserSelections();
         });
 
         swAntiAliasing.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -208,6 +213,7 @@ public class MainActivity extends AppCompatActivity {
             }
             updateAdvanceUI();
             syncApplyButtonState();
+            saveUserSelections();
         });
 
         btnAaDefault.setOnClickListener(v -> {
@@ -215,6 +221,7 @@ public class MainActivity extends AppCompatActivity {
             swAntiAliasing.setChecked(false);
             updateAdvanceUI();
             syncApplyButtonState();
+            saveUserSelections();
         });
 
         btnAa2x.setOnClickListener(v -> {
@@ -222,6 +229,7 @@ public class MainActivity extends AppCompatActivity {
             if (!swAntiAliasing.isChecked()) swAntiAliasing.setChecked(true);
             updateAdvanceUI();
             syncApplyButtonState();
+            saveUserSelections();
         });
 
         btnAa4x.setOnClickListener(v -> {
@@ -229,6 +237,7 @@ public class MainActivity extends AppCompatActivity {
             if (!swAntiAliasing.isChecked()) swAntiAliasing.setChecked(true);
             updateAdvanceUI();
             syncApplyButtonState();
+            saveUserSelections();
         });
 
         updateAdvanceUI();
@@ -349,6 +358,35 @@ public class MainActivity extends AppCompatActivity {
         refreshColors.run();
         if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
         dialog.show();
+    }
+
+    private static final String PREFS_NAME = "ToolsMasterPrefs";
+
+    private void saveUserSelections() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                .putBoolean("isModernAndroidMode", isModernAndroidMode)
+                .putInt("idxResolution", idxResolution)
+                .putInt("idxGraphics", idxGraphics)
+                .putInt("idxFps", idxFps)
+                .putInt("idxStyle", idxStyle)
+                .putBoolean("isShadowEnabled", isShadowEnabled)
+                .putInt("selectedAaMode", selectedAaMode)
+                .apply();
+    }
+
+    private void loadUserSelections() {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        isModernAndroidMode = prefs.getBoolean("isModernAndroidMode", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R);
+        idxResolution = prefs.getInt("idxResolution", 0);
+        idxGraphics = prefs.getInt("idxGraphics", 0);
+        idxFps = prefs.getInt("idxFps", 2);
+        idxStyle = prefs.getInt("idxStyle", 1);
+        isShadowEnabled = prefs.getBoolean("isShadowEnabled", false);
+        selectedAaMode = prefs.getInt("selectedAaMode", 0);
+    }
+
+    private void clearUserSelections() {
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().clear().apply();
     }
 
     private void populateDeviceSpecs() {
@@ -506,6 +544,7 @@ public class MainActivity extends AppCompatActivity {
                     swAntiAliasing.setChecked(false);
                     updateAdvanceUI();
                     setAppliedVisualState(false);
+                    clearUserSelections();
                     Toast.makeText(this, "Game config reset to Default!", Toast.LENGTH_SHORT).show();
                 });
             } catch (Exception e) {
@@ -788,6 +827,7 @@ public class MainActivity extends AppCompatActivity {
                 refreshColors.run();
                 updateGridLabels();
                 syncApplyButtonState();
+            saveUserSelections();
                 v.postDelayed(dialog::dismiss, 180);
             });
         }
