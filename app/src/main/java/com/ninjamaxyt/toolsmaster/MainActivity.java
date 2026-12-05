@@ -178,11 +178,7 @@ public class MainActivity extends AppCompatActivity {
             syncApplyButtonState();
         }));
 
-        findViewById(R.id.cardFps).setOnClickListener(v -> showOptionPicker("Select Frame Rate", fpsLabels, idxFps, which -> {
-            idxFps = which;
-            updateGridLabels();
-            syncApplyButtonState();
-        }));
+        findViewById(R.id.cardFps).setOnClickListener(v -> showCustomFrameRateDialog());
 
         findViewById(R.id.cardStyle).setOnClickListener(v -> showOptionPicker("Select Color Style", styleLabels, idxStyle, which -> {
             idxStyle = which;
@@ -698,41 +694,6 @@ public class MainActivity extends AppCompatActivity {
             Shizuku.removeRequestPermissionResultListener(shizukuPermListener);
         } catch (Throwable ignored) {}
     }
-        android.widget.Button b30 = dialog.findViewById(R.id.btnFps30);
-        android.widget.Button b40 = dialog.findViewById(R.id.btnFps40);
-        android.widget.Button b90 = dialog.findViewById(R.id.btnFps90);
-        android.widget.Button b120 = dialog.findViewById(R.id.btnFps120);
-        android.widget.TextView btnCancel = dialog.findViewById(R.id.btnCancel);
-
-        android.widget.Button[] btns = new android.widget.Button[]{b30, b40, b90, b120};
-        int[] fpsVals = new int[]{3, 4, 7, 10};
-        String[] fpsLabels = new String[]{"30 FPS", "40 FPS", "90 FPS", "120 FPS"};
-
-        Runnable refreshColors = () -> {
-            for (int i = 0; i < btns.length; i++) {
-                boolean active = (selectedFps == fpsVals[i]);
-                btns[i].setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    android.graphics.Color.parseColor(active ? "#00E676" : "#FFFFFF")
-                ));
-                btns[i].setTextColor(android.graphics.Color.parseColor("#111116"));
-            }
-        };
-        refreshColors.run();
-
-        for (int i = 0; i < btns.length; i++) {
-            final int idx = i;
-            btns[i].setOnClickListener(v -> {
-                selectedFps = fpsVals[idx];
-                refreshColors.run();
-                if (tvFpsValue != null) tvFpsValue.setText(fpsLabels[idx]);
-                v.postDelayed(dialog::dismiss, 180);
-            });
-        }
-
-        if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
-        dialog.show();
-    }
-
 
     private void showCustomFrameRateDialog() {
         android.app.Dialog dialog = new android.app.Dialog(this);
@@ -753,16 +714,15 @@ public class MainActivity extends AppCompatActivity {
         android.widget.TextView btnCancel = dialog.findViewById(R.id.btnCancel);
 
         android.widget.Button[] btns = new android.widget.Button[]{b30, b40, b90, b120};
-        int[] fpsVals = new int[]{3, 4, 7, 10};
-        String[] fpsLabels = new String[]{"30 FPS", "40 FPS", "90 FPS", "120 FPS"};
+        int[] targetIndices = new int[]{0, 1, 3, 4};
 
         Runnable refreshColors = () -> {
             for (int i = 0; i < btns.length; i++) {
-                boolean active = (idxFps == fpsVals[i]);
-                btns[i].setBackgroundTintList(android.content.res.ColorStateList.valueOf(
-                    android.graphics.Color.parseColor(active ? "#00E676" : "#FFFFFF")
+                boolean active = (idxFps == targetIndices[i]);
+                btns[i].setBackgroundTintList(ColorStateList.valueOf(
+                    Color.parseColor(active ? "#00E676" : "#FFFFFF")
                 ));
-                btns[i].setTextColor(android.graphics.Color.parseColor("#111116"));
+                btns[i].setTextColor(Color.parseColor("#111116"));
             }
         };
         refreshColors.run();
@@ -770,9 +730,10 @@ public class MainActivity extends AppCompatActivity {
         for (int i = 0; i < btns.length; i++) {
             final int idx = i;
             btns[i].setOnClickListener(v -> {
-                idxFps = fpsVals[idx];
+                idxFps = targetIndices[idx];
                 refreshColors.run();
-                
+                updateGridLabels();
+                syncApplyButtonState();
                 v.postDelayed(dialog::dismiss, 180);
             });
         }
@@ -780,5 +741,4 @@ public class MainActivity extends AppCompatActivity {
         if (btnCancel != null) btnCancel.setOnClickListener(v -> dialog.dismiss());
         dialog.show();
     }
-
 }
