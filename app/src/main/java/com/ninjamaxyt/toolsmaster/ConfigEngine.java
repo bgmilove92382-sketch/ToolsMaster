@@ -476,9 +476,9 @@ public class ConfigEngine {
             targetH = Math.round((h * 0.75f) / 2f) * 2;
             targetDpi = Math.round(dpi * 0.75f);
         } else if ("ipad".equals(preset)) {
-            targetW = 1440;
-            targetH = h;
-            targetDpi = Math.round(dpi * 1.15f);
+            targetW = 1080;
+            targetH = 1920;
+            targetDpi = dpi;
         }
         String cmd = "wm size " + targetW + "x" + targetH + "; wm density " + targetDpi + ";";
         runShizukuShell(cmd);

@@ -410,20 +410,12 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
       <button type="button" id="prof-btn-normal" onclick="selectTuningProfile('normal')" style="padding:9px 6px;border-radius:10px;border:1px solid #2563eb;background:#2563eb;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Normal (Revert)</button>
     </div>
 
-    <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">2. Display Resolution &amp; DPI Scaler (10s Auto-Revert)</div>
+    <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">2. Display Resolution &amp; iPad View Scaler</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
-      <button type="button" onclick="triggerDisplayScale('native')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">100% Native (Reset)</button>
+      <button type="button" onclick="triggerDisplayScale('native')" style="padding:8px 6px;border-radius:10px;border:1px solid #2563eb;background:#eff6ff;color:#1d4ed8;font-size:11.5px;font-weight:700;cursor:pointer;">Reset View (Native)</button>
+      <button type="button" onclick="triggerDisplayScale('ipad')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">iPad View (1080x1920)</button>
       <button type="button" onclick="triggerDisplayScale('85')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">85% Gaming FPS</button>
       <button type="button" onclick="triggerDisplayScale('75')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">75% Ultra FPS</button>
-      <button type="button" onclick="triggerDisplayScale('ipad')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">iPad View Ratio</button>
-    </div>
-
-    <div id="wm-confirm-box" style="display:none;padding:12px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;margin-bottom:12px;">
-      <div style="font-size:12.5px;font-weight:700;color:#92400e;margin-bottom:6px;" id="wm-timer-text">Keep new resolution? Auto-resetting in 10s...</div>
-      <div style="display:flex;gap:8px;">
-        <button type="button" onclick="keepDisplayResolution()" style="flex:1;padding:8px;border-radius:9px;border:none;background:#10b981;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Keep Changes</button>
-        <button type="button" onclick="revertDisplayResolution()" style="flex:1;padding:8px;border-radius:9px;border:none;background:#ef4444;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Revert Now</button>
-      </div>
     </div>
 
     <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">3. Game Shader &amp; Dexopt Compiler (ART)</div>
@@ -1332,40 +1324,7 @@ function triggerDisplayScale(preset) {
 window.onDisplayScaled = function(preset, log) {
   var logEl = document.getElementById('perf-shell-log');
   if (logEl) logEl.textContent = '$ ' + log;
-  if (wmCountdownInterval) clearInterval(wmCountdownInterval);
-  var box = document.getElementById('wm-confirm-box');
-  if (preset === 'native') {
-    if (box) box.style.display = 'none';
-    return;
-  }
-  wmSecondsLeft = 10;
-  if (box) box.style.display = 'block';
-  var txt = document.getElementById('wm-timer-text');
-  if (txt) txt.textContent = 'Keep new resolution? Auto-resetting in ' + wmSecondsLeft + 's...';
-  wmCountdownInterval = setInterval(function() {
-    wmSecondsLeft--;
-    if (wmSecondsLeft <= 0) {
-      revertDisplayResolution();
-    } else if (txt) {
-      txt.textContent = 'Keep new resolution? Auto-resetting in ' + wmSecondsLeft + 's...';
-    }
-  }, 1000);
 };
-
-function keepDisplayResolution() {
-  if (wmCountdownInterval) clearInterval(wmCountdownInterval);
-  var box = document.getElementById('wm-confirm-box');
-  if (box) box.style.display = 'none';
-  var logEl = document.getElementById('perf-shell-log');
-  if (logEl) logEl.textContent = '$ resolution & density confirmed by user.';
-}
-
-function revertDisplayResolution() {
-  if (wmCountdownInterval) clearInterval(wmCountdownInterval);
-  var box = document.getElementById('wm-confirm-box');
-  if (box) box.style.display = 'none';
-  triggerDisplayScale('native');
-}
 
 function startShaderCompile() {
   var el = document.getElementById('shader-game-pkg');
