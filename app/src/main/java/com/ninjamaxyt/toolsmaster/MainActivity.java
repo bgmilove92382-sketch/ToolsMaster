@@ -17,6 +17,10 @@ import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
@@ -100,7 +104,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
+        initWebUi();
         setupBottomSections();
 
         gatewayContainer = findViewById(R.id.gatewayContainer);
@@ -963,6 +967,202 @@ public class MainActivity extends AppCompatActivity {
                     + "\nTotal RAM: " + totalRamGb + " GB"
                     + "\nFree Storage: " + availStorageGb + " GB";
             tvDevice.setText(info);
+        }
+    }
+
+
+    private WebView webView;
+    private static final int REQ_SHIZUKU_PERM = 4001;
+    private static final int REQ_PICK_AIR_ZIP = 3003;
+    private android.net.Uri selectedAirZipUri;
+    private static final String BGMI_PKG = "com.pubg.imobile";
+
+    private final rikka.shizuku.Shizuku.OnRequestPermissionResultListener shizukuPermListener = (requestCode, grantResult) -> {
+        if (requestCode == REQ_SHIZUKU_PERM) {
+            pushShizukuAndDeviceStateToWeb();
+        }
+    };
+
+    private void initWebUi() {
+        webView = new WebView(this);
+        setContentView(webView);
+        WebSettings ws = webView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setAllowFileAccess(true);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                pushShizukuAndDeviceStateToWeb();
+            }
+        });
+        webView.addJavascriptInterface(new NativeBridge(), "AndroidBridge");
+        try {
+            rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermListener);
+        } catch (Throwable ignored) {}
+        webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    private boolean isShizukuConnectedAndGranted() {
+        try {
+            if (!rikka.shizuku.Shizuku.pingBinder()) return false;
+            if (rikka.shizuku.Shizuku.isPreV11()) return true;
+            return rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private void pushShizukuAndDeviceStateToWeb() {
+        if (webView == null) return;
+        boolean connected = isShizukuConnectedAndGranted();
+        String statusText = connected ? "Running" : "Not connected";
+        String chipText = connected ? "Shizuku service active" : "Waiting for Shizuku connection";
+
+        android.app.ActivityManager am = (android.app.ActivityManager) getSystemService(ACTIVITY_SERVICE);
+        android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo();
+        if (am != null) am.getMemoryInfo(mi);
+        long ramTotGb = Math.max(1L, mi.totalMem / (1024L * 1024L * 1024L));
+        long ramAvailGb = mi.availMem / (1024L * 1024L * 1024L);
+        long ramUsedGb = Math.max(0L, ramTotGb - ramAvailGb);
+        int ramPct = (int) Math.min(100L, Math.max(0L, (ramUsedGb * 100L) / ramTotGb));
+
+        android.os.StatFs stat = new android.os.StatFs(android.os.Environment.getExternalStorageDirectory().getPath());
+        long stTotGb = Math.max(1L, stat.getTotalBytes() / (1024L * 1024L * 1024L));
+        long stFreeGb = stat.getAvailableBytes() / (1024L * 1024L * 1024L);
+        long stUsedGb = Math.max(0L, stTotGb - stFreeGb);
+        int stPct = (int) Math.min(100L, Math.max(0L, (stUsedGb * 100L) / stTotGb));
+
+        String kernel = System.getProperty("os.version");
+        if (kernel == null || kernel.isEmpty()) kernel = "Unavailable";
+
+        String json = "{"
+                + "\"model\":\"" + escapeJs(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL) + "\","
+                + "\"android\":\"Android " + escapeJs(android.os.Build.VERSION.RELEASE) + "\","
+                + "\"kernel\":\"" + escapeJs(kernel) + "\","
+                + "\"sdk\":\"SDK " + android.os.Build.VERSION.SDK_INT + "\","
+                + "\"ramTotal\":\"" + ramTotGb + " GB\","
+                + "\"ramUsed\":\"" + ramUsedGb + " GB\","
+                + "\"ramFree\":\"" + ramAvailGb + " GB\","
+                + "\"ramPct\":" + ramPct + ","
+                + "\"storageTotal\":\"" + stTotGb + " GB\","
+                + "\"storageUsed\":\"" + stUsedGb + " GB\","
+                + "\"storageFree\":\"" + stFreeGb + " GB\","
+                + "\"storagePct\":" + stPct
+                + "}";
+
+        String js = "if (window.onNativeShizukuUpdate) window.onNativeShizukuUpdate("
+                + connected + ", '" + escapeJs(statusText) + "', '" + escapeJs(chipText) + "', '" + escapeJs(json) + "');";
+        webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private String escapeJs(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\").replace("'", "\\'").replace("\n", " ");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        pushShizukuAndDeviceStateToWeb();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try {
+            rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuPermListener);
+        } catch (Throwable ignored) {}
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_AIR_ZIP && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            selectedAirZipUri = data.getData();
+            try {
+                getContentResolver().takePersistableUriPermission(selectedAirZipUri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Throwable ignored) {}
+            String name = "Selected Pack.zip";
+            try (android.database.Cursor c = getContentResolver().query(selectedAirZipUri, null, null, null, null)) {
+                if (c != null && c.moveToFirst()) {
+                    int idx = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                    if (idx >= 0 && c.getString(idx) != null) name = c.getString(idx);
+                }
+            } catch (Throwable ignored) {}
+            final String safeName = escapeJs(name);
+            if (webView != null) {
+                webView.post(() -> webView.evaluateJavascript("if(window.onAirZipPicked) window.onAirZipPicked('" + safeName + "');", null));
+            }
+        }
+    }
+
+    private class NativeBridge {
+        @JavascriptInterface
+        public void refreshShizukuStatus() {
+            runOnUiThread(() -> pushShizukuAndDeviceStateToWeb());
+        }
+
+        @JavascriptInterface
+        public void requestShizukuPermission() {
+            runOnUiThread(() -> {
+                try {
+                    if (!rikka.shizuku.Shizuku.pingBinder()) {
+                        pushShizukuAndDeviceStateToWeb();
+                        android.widget.Toast.makeText(MainActivity.this, "Shizuku service is not running", android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (rikka.shizuku.Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        pushShizukuAndDeviceStateToWeb();
+                        android.widget.Toast.makeText(MainActivity.this, "Shizuku service running", android.widget.Toast.LENGTH_SHORT).show();
+                    } else {
+                        rikka.shizuku.Shizuku.requestPermission(REQ_SHIZUKU_PERM);
+                    }
+                } catch (Throwable t) {
+                    pushShizukuAndDeviceStateToWeb();
+                    android.widget.Toast.makeText(MainActivity.this, "Shizuku request failed: " + t.getMessage(), android.widget.Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void pickAirZipFile() {
+            runOnUiThread(() -> {
+                android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+                intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+                intent.setType("application/zip");
+                intent.putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+                startActivityForResult(intent, REQ_PICK_AIR_ZIP);
+            });
+        }
+
+        @JavascriptInterface
+        public void applyBgmiSettings(String cfgJson) {
+            new Thread(() -> {
+                try {
+                    org.json.JSONObject o = new org.json.JSONObject(cfgJson);
+                    String quality = o.optString("quality", "Smooth");
+                    String res = o.optString("resolution", "Default").replace("×", "x");
+                    int fps = Integer.parseInt(o.optString("fps", "60 FPS").replaceAll("[^0-9]", ""));
+                    String styleStr = o.optString("style", "Colorful");
+                    int style = styleStr.equals("Classic") ? 1 : styleStr.equals("Colorful") ? 2 : styleStr.equals("Realistic") ? 3 : styleStr.equals("Soft") ? 4 : 5;
+                    boolean shadows = o.optBoolean("shadows", false);
+                    boolean aa = o.optBoolean("aa", false);
+                    String aaLvl = o.optString("aaLevel", "Default");
+                    int aaMode = aa ? (aaLvl.equals("4x") ? 2 : 1) : 0;
+                    boolean useShizuku = isShizukuConnectedAndGranted();
+
+                    boolean isAir = "Air Exclusive (Beta)".equals(quality);
+                    if (isAir) {
+                        ConfigEngine.deployAirExclusiveZip(MainActivity.this, BGMI_PKG, selectedAirZipUri, useShizuku);
+                    }
+                    int gfx = isAir ? 1 : ("Super Smooth".equals(quality) ? 1 : "Smooth".equals(quality) ? 2 : "Balanced".equals(quality) ? 3 : "HD".equals(quality) ? 4 : 5);
+                    ConfigEngine.patchAndApplyLive(MainActivity.this, BGMI_PKG, res, gfx, fps, style, shadows, aaMode, useShizuku);
+                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, isAir ? "Air Exclusive applied to BGMI" : "BGMI settings applied", android.widget.Toast.LENGTH_SHORT).show());
+                } catch (Throwable t) {
+                    runOnUiThread(() -> android.widget.Toast.makeText(MainActivity.this, "Apply error: " + t.getMessage(), android.widget.Toast.LENGTH_LONG).show());
+                }
+            }).start();
         }
     }
 

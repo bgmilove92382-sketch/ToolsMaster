@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5f8ff">
+<title>Tools Master — WebUI Preview</title>
+<style>
+:root{
+ --bg:#f4f7fc;--surface:#ffffff;--surface2:#f7faff;--line:#e3eaf5;
+ --ink:#17243a;--muted:#78869b;--blue:#3478e5;--blue2:#5b9bff;
+ --blue-soft:#eaf2ff;--green:#169b68;--green-soft:#e8f8f1;
+ --orange:#d98b28;--orange-soft:#fff5e7;--red:#d65363;--shadow:0 10px 28px rgba(37,68,112,.07);
+ --r:22px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,select,input{font:inherit}
+button{cursor:pointer}
+.app{max-width:520px;min-height:100vh;margin:auto;background:linear-gradient(180deg,#fbfdff 0%,#f2f6fc 100%);padding-bottom:28px}
+.top{padding:calc(20px + env(safe-area-inset-top)) 20px 15px}
+.topline{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:11px}
+.logo{height:43px;width:43px;border-radius:15px;background:linear-gradient(145deg,#4d91f4,#2466d4);display:grid;place-items:center;color:white;box-shadow:0 7px 16px #3478e533}
+.logo svg{width:25px;height:25px}
+.brandname{font-size:19px;font-weight:850;letter-spacing:-.5px}
+.brandtag{font-size:10px;color:var(--muted);letter-spacing:1.5px;font-weight:800;margin-top:2px}
+.version{border:1px solid #dce7f7;background:#fff;color:#6480a6;border-radius:99px;padding:8px 12px;font-size:11px;font-weight:750}
+.hero{margin:3px 16px 15px;padding:18px;border-radius:26px;background:linear-gradient(120deg,#eaf3ff,#f5f8ff 60%,#e7f0ff);border:1px solid #e0eafa;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:190px;height:190px;border-radius:50%;right:-70px;top:-95px;background:radial-gradient(circle,#a9ccff88,transparent 68%)}
+.hero-kicker{font-size:10px;font-weight:850;letter-spacing:1.4px;color:#5e83bb}
+.hero h1{font-size:23px;line-height:1.15;margin:7px 0 6px;letter-spacing:-.7px}
+.hero p{font-size:12px;color:#71829b;margin:0;line-height:1.5;max-width:280px}
+.hero-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #dce8fa;color:#4b79bb;padding:7px 10px;border-radius:99px;font-size:10px;font-weight:750;margin-top:13px}
+.hero.shizuku-hero{min-height:190px;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.shizuku-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;z-index:1}
+.shizuku-heading h1{margin:0;font-size:23px;line-height:1.2;letter-spacing:-.7px}
+.shizuku-heading p{font-size:12px;color:#71829b;margin:5px 0 0;line-height:1.4}
+.shizuku-hero .hero-chip{margin-top:2px;align-self:flex-start}
+.shizuku-hero .status-pill{padding:9px 12px;font-size:10px}.shizuku-toggle-row{display:flex;align-items:center;gap:10px;margin-top:3px;padding:9px 11px;background:#ffffffb8;border:1px solid #dce8fa;border-radius:14px}
+.shizuku-toggle-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.shizuku-toggle-copy strong{font-size:11px;color:var(--ink)}
+.shizuku-toggle-copy small{font-size:9px;color:var(--muted)}
+.service-switch{position:relative;display:inline-flex;width:44px;height:25px;flex:none;cursor:pointer}
+.service-switch input{position:absolute;opacity:0;width:1px;height:1px}
+.service-switch-track{position:absolute;inset:0;border-radius:99px;background:#5b96ef;transition:background .2s}
+.service-switch-track:before{content:"";position:absolute;width:19px;height:19px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0002;transition:transform .2s}
+.service-switch input:checked+.service-switch-track{background:#20b875}
+.service-switch input:checked+.service-switch-track:before{transform:translateX(19px)}
+.service-switch input:focus-visible+.service-switch-track{outline:2px solid #244f9c;outline-offset:2px}
+.service-switch-state{font-size:9px;font-weight:850;color:#3978d4;min-width:23px;text-align:right}
+.service-switch-state.is-on{color:#15945b}
+
+.dot{width:7px;height:7px;border-radius:50%;background:#f0ad46}
+.nav{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:0 14px 16px;padding:6px;background:#fff;border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow);position:sticky;top:0;z-index:5}
+.nav button{border:0;background:transparent;border-radius:15px;padding:9px 2px 8px;color:#7e8ba0;display:flex;flex-direction:column;align-items:center;gap:5px;font-size:10px;font-weight:750;min-width:0}
+.nav button svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.9}
+.nav button.active{background:var(--blue-soft);color:var(--blue);box-shadow:inset 0 0 0 1px #cbdfff}
+main{padding:0 16px}
+.page{display:none;animation:appear .22s ease}
+.page.active{display:block}
+@keyframes appear{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:none}}
+.section-head{display:flex;justify-content:space-between;align-items:end;margin:8px 2px 12px}
+.section-head h2{font-size:18px;margin:0;letter-spacing:-.45px}
+.section-head p{font-size:11px;color:var(--muted);margin:4px 0 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:13px;box-shadow:var(--shadow)}
+.card-title{display:flex;align-items:center;gap:9px;font-weight:800;font-size:14px;margin-bottom:12px}
+.ic{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;background:var(--blue-soft);color:var(--blue);flex:none}
+.ic svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.9}
+.status-card{background:linear-gradient(125deg,#fff,#f3f8ff);border-color:#dce8fa}
+.status-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.status-label{font-size:11px;color:var(--muted);font-weight:700}
+.status-value{font-size:18px;font-weight:850;margin-top:3px}
+.status-pill{display:inline-flex;align-items:center;gap:7px;padding:8px 11px;border-radius:99px;background:var(--orange-soft);color:#ad7628;font-size:10px;font-weight:850;border:1px solid #f4dfbd;white-space:nowrap}
+.status-pill .dot{background:#e3a03c}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.info{background:var(--surface2);border:1px solid #edf1f7;border-radius:15px;padding:12px;min-width:0}
+.info .label{font-size:10px;color:var(--muted);font-weight:700}
+.info .value{font-size:13px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}
+.memory{padding:14px;background:var(--surface2);border:1px solid #edf1f7;border-radius:17px;margin-top:10px}
+.memory-top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.memory-name{font-size:12px;font-weight:800}
+.memory-total{font-size:11px;color:#5c7190;font-weight:800}
+.bar{height:8px;background:#e6edf7;border-radius:99px;overflow:hidden;margin:11px 0 8px}
+.bar span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#70a9ff,#3478e5)}
+.bar.storage span{background:linear-gradient(90deg,#9b8af7,#6b62dc)}
+.memory-foot{display:flex;justify-content:space-between;color:var(--muted);font-size:10px;font-weight:650}
+.note{font-size:10px;color:#8995a8;line-height:1.45;margin:9px 2px 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.feature{background:#fff;border:1px solid var(--line);border-radius:18px;padding:13px;min-width:0}
+.feature .ftop{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.feature strong{font-size:12px}
+.feature p{font-size:10px;line-height:1.45;color:var(--muted);margin:8px 0 0}
+.switch{appearance:none;width:39px;height:23px;border-radius:99px;background:#dce3ed;position:relative;outline:none;transition:.2s;flex:none}
+.switch:before{content:"";position:absolute;width:17px;height:17px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0002;transition:.2s}
+.switch:checked{background:#5b96ef}
+.switch:checked:before{transform:translateX(16px)}
+.control{margin-top:13px}
+.control-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:750}
+.value-tag{background:#edf4ff;color:#3676d5;padding:5px 9px;border-radius:99px;font-size:10px;font-weight:850}
+input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
+.range-ends{display:flex;justify-content:space-between;color:var(--muted);font-size:10px}
+.setting-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #edf1f6}
+.setting-row:last-child{border-bottom:0;padding-bottom:0}
+.setting-row:first-of-type{padding-top:0}
+.setting-copy{min-width:0}
+.setting-copy strong{font-size:12px;display:block}
+.setting-copy small{font-size:10px;color:var(--muted);display:block;margin-top:4px;line-height:1.4}
+.select{width:100%;padding:11px 12px;border:1px solid #dfe7f2;border-radius:12px;background:#f9fbff;color:var(--ink);font-weight:700;font-size:12px;outline:none}
+.select:focus{border-color:#8db7f7}
+.btn{border:0;border-radius:14px;padding:12px 15px;font-weight:800;font-size:12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.15s}
+.btn.primary{background:linear-gradient(110deg,#4b91f2,#3473df);color:#fff;box-shadow:0 7px 16px #3478e52b}
+.btn.soft{background:#edf4ff;color:#3676d5;border:1px solid #d9e7fb}
+.btn.ghost{background:#fff;color:#71829a;border:1px solid var(--line)}
+.btn:active{transform:scale(.98)}
+.btn.full{width:100%;margin-top:13px}
+.module{display:flex;gap:12px;align-items:flex-start}
+.module-icon{width:42px;height:42px;flex:none;border-radius:14px;background:#edf4ff;color:#397ce0;display:grid;place-items:center;font-size:19px}
+.module-main{flex:1;min-width:0}
+.module-title{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.module-title strong{font-size:13px}
+.version-small{font-size:9px;color:#8190a5;background:#f3f6fa;padding:4px 7px;border-radius:99px;white-space:nowrap}
+.module-main p{font-size:10px;color:var(--muted);line-height:1.45;margin:6px 0 10px}
+.module-actions{display:flex;gap:8px}
+.module-actions .btn{flex:1;padding:9px 8px;font-size:10px}
+.tag{display:inline-flex;font-size:9px;font-weight:800;padding:4px 7px;border-radius:99px;background:#f0f4fa;color:#7c8ba0}
+.tag.ready{background:var(--green-soft);color:var(--green)}
+.module-install-card{text-align:center;padding:28px 20px 22px;margin-top:18px}
+.module-install-icon{width:58px;height:58px;border-radius:19px;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;font-size:31px;font-weight:500;margin:0 auto 13px}
+.module-install-card h3{font-size:17px;margin:0 0 7px}
+.module-install-card p{font-size:11px;line-height:1.5;color:var(--muted);margin:0 auto 19px;max-width:250px}
+.module-install-button{width:100%;max-width:260px;padding:14px 18px;font-size:13px}
+.selected-module{font-size:10px;color:var(--muted);margin-top:12px;overflow-wrap:anywhere}
+.footer{text-align:center;padding:20px 10px 5px;color:#9aa6b7;font-size:10px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#1f2e45;color:white;border-radius:99px;padding:11px 16px;font-size:11px;font-weight:750;box-shadow:0 8px 24px #17243a33;transition:.22s;z-index:20;max-width:90%;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(min-width:520px){body{padding:18px 0}.app{border-radius:28px;overflow:hidden;box-shadow:0 18px 55px #28466e18;min-height:calc(100vh - 36px)}.nav{top:18px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top">
+ <div class="topline">
+  <div class="brand">
+   <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="m8 12 2.5 2.5L16.5 8.5"/></svg></div>
+   <div><div class="brandname">TOOLS MASTER</div><div class="brandtag">GAMING UTILITY</div></div>
+  </div>
+  <div class="version">WEBUI PREVIEW · v1.0</div>
+ </div>
+</header>
+
+<section class="hero shizuku-hero">
+ <div class="hero-kicker">DEVICE CONTROL CENTER</div>
+ <div class="shizuku-heading">
+  <div><h1>Shizuku Service</h1><p>Service connection status</p></div>
+  <div class="status-pill"><span class="dot"></span> Not connected</div>
+ </div>
+ <div class="hero-chip"><span class="dot"></span> Waiting for Shizuku connection</div>
+ <div class="shizuku-toggle-row">
+  <div class="shizuku-toggle-copy"><strong>Shizuku Service</strong><small id="shizukuToggleHint">Service switch · Preview only</small></div>
+  <label class="service-switch" aria-label="Toggle Shizuku service preview">
+   <input type="checkbox" id="shizukuServiceToggle">
+   <span class="service-switch-track"></span>
+  </label>
+  <span class="service-switch-state" id="shizukuToggleState">OFF</span>
+ </div>
+</section>
+
+<nav class="nav" aria-label="Main navigation">
+ <button class="active" data-tab="dashboard"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></svg><span>Dashboard</span></button>
+ <button data-tab="performance"><svg viewBox="0 0 24 24"><path d="M4 19a8 8 0 1 1 16 0"/><path d="m12 13 4-4"/><path d="M12 3v2"/></svg><span>Performance</span></button>
+ <button data-tab="bgmi"><svg viewBox="0 0 24 24"><path d="M6 9h12a3 3 0 0 1 2.8 2l1 3.2A2.2 2.2 0 0 1 19.7 17l-3-2H7.3l-3 2A2.2 2.2 0 0 1 1.2 14.2l1-3.2A3 3 0 0 1 5 9Z"/><path d="M7 11v4m-2-2h4m7-1h.01M17 14h.01"/></svg><span>BGMI</span></button>
+ <button data-tab="modules"><svg viewBox="0 0 24 24"><path d="M4 7h6l2 2h8a1 1 0 0 1 1 1v9H3V8a1 1 0 0 1 1-1Z"/><path d="M12 12v5m-2.5-2.5h5"/></svg><span>Modules</span></button>
+ <button data-tab="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.6.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.6-.9l-1.7.6-1.4-2.4 1.4-1.1a7 7 0 0 1 0-1.9l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.6-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.6.9l1.7-.6 1.4 2.4-1.4 1.1a7 7 0 0 1 0 1.9Z"/></svg><span>Settings</span></button>
+</nav>
+
+<main>
+<section class="page active" id="page-dashboard">
+ <div class="section-head"><div><h2>Dashboard</h2><p>Your device at a glance</p></div><span class="tag">OVERVIEW</span></div>
+ <div class="card">
+  <div class="card-title"><span class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 17h6"/></svg></span>Device Information</div>
+  <div class="info-grid">
+   <div class="info"><div class="label">Device Model</div><div class="value">Detected in app</div></div>
+   <div class="info"><div class="label">Android Version</div><div class="value">Android —</div></div>
+   <div class="info"><div class="label">Kernel Version</div><div class="value">Not connected</div></div>
+   <div class="info"><div class="label">Build / SDK</div><div class="value">—</div></div>
+  </div>
+ </div>
+ <div class="card">
+  <div class="card-title"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 10h8m-8 4h5"/></svg></span>Memory & Storage</div>
+  <div class="memory">
+   <div class="memory-top"><span class="memory-name">RAM</span><span class="memory-total">Waiting for device data</span></div>
+   <div class="bar"><span style="width:0%"></span></div>
+   <div class="memory-foot"><span>Used: —</span><span>Free: —</span><span>Total: —</span></div>
+  </div>
+  <div class="memory">
+   <div class="memory-top"><span class="memory-name">Internal Storage</span><span class="memory-total">Waiting for device data</span></div>
+   <div class="bar storage"><span style="width:0%"></span></div>
+   <div class="memory-foot"><span>Used: —</span><span>Free: —</span><span>Total: —</span></div>
+  </div>
+  <p class="note">RAM and storage values will be populated from the actual device after Android integration.</p>
+ </div>
+</section>
+
+<section class="page" id="page-performance">
+ <div class="section-head"><div><h2>Performance</h2><p>Performance tools will be added here</p></div><span class="tag">COMING SOON</span></div>
+</section>
+
+<section class="page" id="page-bgmi">
+ <div class="section-head"><div><h2>BGMI Settings</h2><p>Graphics preferences for your game</p></div><span class="tag">GAME PROFILE</span></div>
+ <div class="card">
+  <div class="card-title"><span class="ic">🎮</span>Graphics Customization</div>
+  <div class="setting-row"><div class="setting-copy"><strong>Resolution</strong><small>Choose a graphics resolution preset.</small></div><select class="select" id="bgmiResolution" style="max-width:145px"><option>Default</option><option>640×480</option><option>768×480</option><option>800×600</option><option>960×540</option><option>1024×576</option><option>1280×720</option><option>1366×768</option><option>1440×810</option><option>1600×900</option><option>1920×1080</option></select></div>
+  <div class="setting-row"><div class="setting-copy"><strong>Graphics Quality</strong><small>Visual quality preference.</small></div><select class="select" id="bgmiQuality" style="max-width:145px"><option>Air Exclusive (Beta)</option><option>Super Smooth</option><option>Smooth</option><option>Balanced</option><option>HD</option><option>HDR</option></select></div>
+  <div class="setting-row"><div class="setting-copy"><strong>Frame Rate</strong><small>Select a target option supported by the device/game.</small></div><select class="select" id="bgmiFrameRate" style="max-width:145px"><option>30 FPS</option><option>40 FPS</option><option>60 FPS</option><option>90 FPS</option><option>120 FPS</option></select></div>
+  <div class="setting-row"><div class="setting-copy"><strong>Color Style</strong><small>Choose a preferred in-game color style.</small></div><select class="select" id="bgmiColorStyle" style="max-width:145px"><option>Classic</option><option>Colorful</option><option>Realistic</option><option>Soft</option><option>Movie</option></select></div>
+ </div>
+ <div class="card">
+  <div class="card-title"><span class="ic">✦</span>Advanced Graphics</div>
+  <div class="setting-row"><div class="setting-copy"><strong>Shadows</strong><small>Graphics preference</small></div><input class="switch" type="checkbox"></div>
+  <div class="setting-row"><div class="setting-copy"><strong>Anti-Aliasing</strong><small>Graphics preference</small></div><input class="switch" id="bgmiAntiAliasing" type="checkbox"></div>
+  <div class="setting-row"><div class="setting-copy"><strong>Anti-Aliasing Level</strong><small>Select the preferred MSAA level.</small></div><select class="select" id="bgmiAntiAliasingLevel" style="max-width:145px"><option>Default</option><option>2x</option><option>4x</option></select></div>
+  <button class="btn primary full" id="applyBgmi">↗ &nbsp; Apply Settings to Game</button>
+  <p class="note">The Apply action is shown only in the BGMI section. Actual game-file changes require the Android implementation and permission checks.</p>
+ </div>
+</section>
+
+<section class="page" id="page-modules">
+ <div class="section-head"><div><h2>Modules</h2><p>Install a module package</p></div><span class="tag">MODULE MANAGER</span></div>
+ <div class="card module-install-card">
+  <div class="module-install-icon">＋</div>
+  <h3>Install Module</h3>
+  <p>Select a module package from your device to continue.</p>
+  <input type="file" id="moduleFile" accept=".zip,.jar,.apk" hidden>
+  <button class="btn primary module-install-button" id="installModule">Install</button>
+  <div class="selected-module" id="selectedModule" aria-live="polite">No module selected</div>
+ </div>
+</section>
+
+<section class="page" id="page-settings">
+ <div class="section-head"><div><h2>Settings</h2><p>Application preferences and support</p></div><span class="tag">APP</span></div>
+ <div class="card">
+  <div class="setting-row"><div class="setting-copy"><strong>Tools Master Version</strong><small>WebUI concept build</small></div><span class="tag">v1.0</span></div>
+  <div class="setting-row"><div class="setting-copy"><strong>Theme</strong><small>One consistent light theme across all sections.</small></div><span class="tag ready">White / Blue</span></div>
+  <div class="setting-row"><div class="setting-copy"><strong>Haptic Feedback</strong><small>Preference placeholder</small></div><input class="switch" type="checkbox" checked></div>
+ </div>
+ <div class="card">
+  <div class="card-title"><span class="ic">♡</span>Help & Support</div>
+  <div class="setting-row"><div class="setting-copy"><strong>Support & Updates</strong><small>Community, documentation and release notes.</small></div><span class="tag">›</span></div>
+  <div class="setting-row"><div class="setting-copy"><strong>About Tools Master</strong><small>Gaming utility interface by NINJA MAX YT.</small></div><span class="tag">›</span></div>
+ </div>
+</section>
+</main>
+<div class="footer">TOOLS MASTER · WEBUI CONCEPT<br>Designed for a clean, consistent mobile experience</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const navButtons=[...document.querySelectorAll('.nav button')];
+const pages=[...document.querySelectorAll('.page')];
+function switchTab(id){
+ navButtons.forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
+ pages.forEach(p=>p.classList.toggle('active',p.id==='page-'+id));
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+navButtons.forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+let toastTimer;
+function toast(msg){
+ const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2300);
+}
+const shizukuToggle=document.getElementById('shizukuServiceToggle');
+shizukuToggle.addEventListener('change',()=>{
+ const enabled=shizukuToggle.checked;
+ const state=document.getElementById('shizukuToggleState');
+ state.textContent=enabled?'ON':'OFF';
+ state.classList.toggle('is-on',enabled);
+ document.getElementById('shizukuToggleHint').textContent=enabled?'Enabled in WebUI preview · Native service unchanged':'Service switch · Preview only';
+ toast(enabled?'Preview switch ON. Shizuku still needs native integration.':'Preview switch OFF. Shizuku connection status is unchanged.');
+});
+document.getElementById('applyBgmi').addEventListener('click',()=>toast('BGMI Apply is a UI preview — no game files changed.'));
+document.getElementById('installModule').addEventListener('click',()=>{
+ document.getElementById('moduleFile').click();
+});
+document.getElementById('moduleFile').addEventListener('change',e=>{
+ const file=e.target.files && e.target.files[0];
+ if(!file) return;
+ document.getElementById('selectedModule').textContent=file.name;
+ toast('Module selected. Android installer integration is still required.');
+});
+</script>
+
+<script>
+(function(){
+  const hasBridge = () => typeof window.AndroidBridge !== "undefined";
+
+  window.onNativeShizukuUpdate = function(isConnected, statusText, chipText, deviceInfoJson){
+    const pill = document.querySelector(".shizuku-hero .status-pill");
+    const chip = document.querySelector(".shizuku-hero .hero-chip");
+    const toggle = document.getElementById("shizukuServiceToggle");
+    const state = document.getElementById("shizukuToggleState");
+    const hint = document.getElementById("shizukuToggleHint");
+
+    if (pill) {
+      pill.innerHTML = `<span class="dot" style="background:${isConnected ? '#169b68' : '#e3a03c'}"></span> ${statusText}`;
+      pill.style.background = isConnected ? "#e8f8f1" : "#fff5e7";
+      pill.style.color = isConnected ? "#169b68" : "#ad7628";
+      pill.style.borderColor = isConnected ? "#b7ebd4" : "#f4dfbd";
+    }
+    if (chip) {
+      chip.innerHTML = `<span class="dot" style="background:${isConnected ? '#169b68' : '#f0ad46'}"></span> ${chipText}`;
+    }
+    if (toggle) toggle.checked = !!isConnected;
+    if (state) {
+      state.textContent = isConnected ? "ON" : "OFF";
+      state.classList.toggle("is-on", !!isConnected);
+    }
+    if (hint) {
+      hint.textContent = isConnected ? "Shizuku service running" : "Tap switch to request Shizuku access";
+    }
+
+    if (deviceInfoJson) {
+      try {
+        const d = typeof deviceInfoJson === "string" ? JSON.parse(deviceInfoJson) : deviceInfoJson;
+        const vals = document.querySelectorAll("#page-dashboard .info .value");
+        if (vals.length >= 4) {
+          if (d.model) vals[0].textContent = d.model;
+          if (d.android) vals[1].textContent = d.android;
+          if (d.kernel) vals[2].textContent = d.kernel;
+          if (d.sdk) vals[3].textContent = d.sdk;
+        }
+        const mems = document.querySelectorAll("#page-dashboard .memory");
+        if (mems.length >= 2 && d.ramTotal) {
+          mems[0].querySelector(".memory-total").textContent = d.ramTotal;
+          mems[0].querySelector(".bar span").style.width = (d.ramPct || 0) + "%";
+          const f0 = mems[0].querySelectorAll(".memory-foot span");
+          if (f0.length >= 3) {
+            f0[0].textContent = "Used: " + (d.ramUsed || "—");
+            f0[1].textContent = "Free: " + (d.ramFree || "—");
+            f0[2].textContent = "Total: " + d.ramTotal;
+          }
+        }
+        if (mems.length >= 2 && d.storageTotal) {
+          mems[1].querySelector(".memory-total").textContent = d.storageTotal;
+          mems[1].querySelector(".bar span").style.width = (d.storagePct || 0) + "%";
+          const f1 = mems[1].querySelectorAll(".memory-foot span");
+          if (f1.length >= 3) {
+            f1[0].textContent = "Used: " + (d.storageUsed || "—");
+            f1[1].textContent = "Free: " + (d.storageFree || "—");
+            f1[2].textContent = "Total: " + d.storageTotal;
+          }
+        }
+      } catch(e) {}
+    }
+  };
+
+  window.onAirZipPicked = function(fileName){
+    toast("Selected pack: " + fileName + " — Tap Apply Settings to Game");
+  };
+
+  const tgl = document.getElementById("shizukuServiceToggle");
+  if (tgl) {
+    tgl.addEventListener("change", function(){
+      if (hasBridge()) {
+        if (this.checked) {
+          window.AndroidBridge.requestShizukuPermission();
+        } else {
+          window.AndroidBridge.refreshShizukuStatus();
+        }
+      }
+    }, true);
+  }
+
+  const qSel = document.getElementById("bgmiQuality");
+  if (qSel) {
+    qSel.addEventListener("change", function(){
+      if (this.value === "Air Exclusive (Beta)" && hasBridge()) {
+        window.AndroidBridge.pickAirZipFile();
+      }
+    });
+  }
+
+  const applyBtn = document.getElementById("applyBgmi");
+  if (applyBtn) {
+    applyBtn.addEventListener("click", function(e){
+      if (hasBridge()) {
+        e.stopImmediatePropagation();
+        const cfg = JSON.stringify({
+          resolution: document.getElementById("bgmiResolution")?.value || "Default",
+          quality: document.getElementById("bgmiQuality")?.value || "Smooth",
+          fps: document.getElementById("bgmiFrameRate")?.value || "60 FPS",
+          style: document.getElementById("bgmiColorStyle")?.value || "Colorful",
+          shadows: !!document.querySelector("#page-bgmi .card:nth-of-type(2) .switch")?.checked,
+          aa: !!document.getElementById("bgmiAntiAliasing")?.checked,
+          aaLevel: document.getElementById("bgmiAntiAliasingLevel")?.value || "Default"
+        });
+        window.AndroidBridge.applyBgmiSettings(cfg);
+      }
+    }, true);
+  }
+
+  window.addEventListener("DOMContentLoaded", function(){
+    if (hasBridge()) {
+      window.AndroidBridge.refreshShizukuStatus();
+    }
+  });
+})();
+</script>
+
+</body>
+</html>
