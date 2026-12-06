@@ -223,6 +223,45 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
   }
 </style>
 
+
+<style id="tmCompactBeforeInstallStyle">
+  /* Hide the large "Install Module" card & big blue Install button */
+  #page-modules #installModule,
+  #page-modules #moduleFile,
+  #page-modules #selectedModule {
+    display: none !important;
+  }
+  #page-modules .card:has(#installModule),
+  #page-modules .upload-box:has(#installModule) {
+    display: none !important;
+  }
+
+  /* Small '+' button placed below in the lower/right area before module list */
+  #page-modules .tm-bottom-plus-wrap {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-top: 8px;
+    margin-bottom: 6px;
+  }
+  #page-modules .tm-small-plus-trigger {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    border-radius: 10px;
+    border: 1px solid #cfe0ff;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+</style>
+
 </head>
 <body>
 <div class="app">
@@ -673,6 +712,83 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     document.addEventListener("DOMContentLoaded", initCardPlus);
   } else {
     initCardPlus();
+  }
+})();
+</script>
+
+
+<script id="tmCompactBeforeInstallScript">
+(function(){
+  const hasBridge = () => typeof window.AndroidBridge !== "undefined";
+
+  function openPicker(ev){
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    if (hasBridge() && typeof window.AndroidBridge.openModulePicker === "function") {
+      window.AndroidBridge.openModulePicker();
+    } else {
+      const inp = document.getElementById("moduleFile");
+      if (inp) inp.click();
+    }
+  }
+
+  function hideBigInstallCardFallback(){
+    const btn = document.getElementById("installModule");
+    if (btn) {
+      let cur = btn.parentElement;
+      while (cur && cur.id !== "page-modules") {
+        if (cur.classList && (cur.classList.contains("card") || cur.classList.contains("upload-box"))) {
+          cur.style.setProperty("display", "none", "important");
+          break;
+        }
+        cur = cur.parentElement;
+      }
+    }
+  }
+
+  function placeSmallPlusBelow(){
+    const modPage = document.getElementById("page-modules");
+    if (!modPage) return;
+    hideBigInstallCardFallback();
+
+    let host = document.getElementById("installedModulesHost") || document.getElementById("axModulesList");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "installedModulesHost";
+      modPage.appendChild(host);
+    }
+
+    if (!document.getElementById("tmSmallPlusWrap")) {
+      const wrap = document.createElement("div");
+      wrap.id = "tmSmallPlusWrap";
+      wrap.className = "tm-bottom-plus-wrap";
+
+      const plusBtn = document.createElement("button");
+      plusBtn.type = "button";
+      plusBtn.id = "tmSmallPlusBtn";
+      plusBtn.className = "tm-small-plus-trigger";
+      plusBtn.title = "Install Module";
+      plusBtn.textContent = "+";
+      plusBtn.addEventListener("click", openPicker);
+
+      wrap.appendChild(plusBtn);
+      modPage.insertBefore(wrap, host);
+    }
+  }
+
+  function run(){
+    placeSmallPlusBelow();
+    if (hasBridge() && typeof window.AndroidBridge.refreshInstalledModules === "function") {
+      window.AndroidBridge.refreshInstalledModules();
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", run);
+  } else {
+    run();
   }
 })();
 </script>
