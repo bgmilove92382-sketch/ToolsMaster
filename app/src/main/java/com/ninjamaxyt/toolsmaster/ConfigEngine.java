@@ -392,6 +392,32 @@ public class ConfigEngine {
         }
     }
 
+    public static int applyAppBatteryMode(java.util.List<String> packages, String mode) throws Exception {
+        if (packages == null || packages.isEmpty()) return 0;
+        StringBuilder sb = new StringBuilder();
+        int count = 0;
+        for (String pkg : packages) {
+            if (pkg == null || pkg.trim().isEmpty()) continue;
+            String safePkg = pkg.trim().replaceAll("[^a-zA-Z0-9._]", "");
+            if (safePkg.isEmpty()) continue;
+            if ("unrestricted".equals(mode)) {
+                sb.append("cmd appops set ").append(safePkg).append(" RUN_ANY_IN_BACKGROUND allow 2>/dev/null || true; ");
+                sb.append("dumpsys deviceidle whitelist +").append(safePkg).append(" >/dev/null 2>&1 || true; ");
+            } else if ("restricted".equals(mode)) {
+                sb.append("cmd appops set ").append(safePkg).append(" RUN_ANY_IN_BACKGROUND ignore 2>/dev/null || true; ");
+                sb.append("dumpsys deviceidle whitelist -").append(safePkg).append(" >/dev/null 2>&1 || true; ");
+            } else {
+                sb.append("cmd appops set ").append(safePkg).append(" RUN_ANY_IN_BACKGROUND default 2>/dev/null || true; ");
+                sb.append("dumpsys deviceidle whitelist -").append(safePkg).append(" >/dev/null 2>&1 || true; ");
+            }
+            count++;
+        }
+        if (sb.length() > 0) {
+            runShizukuShell(sb.toString());
+        }
+        return count;
+    }
+
     private static void runShizukuShell(String command) throws Exception {
         try {
             Method newProc = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);

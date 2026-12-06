@@ -397,7 +397,30 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
 </section>
 
 <section class="page" id="page-performance">
- <div class="section-head"><div><h2>Performance</h2><p>Performance tools will be added here</p></div><span class="tag">COMING SOON</span></div>
+  <div class="section-head"><div><h2>Performance</h2><p>Per-app background &amp; power control via Shizuku</p></div><span class="tag" id="selected-app-count">0 SELECTED</span></div>
+
+  <div class="card">
+    <div class="card-title"><span class="ic"><svg viewBox="0 0 24 24"><rect x="6" y="7" width="12" height="12" rx="2"/><path d="M10 4h4M12 10v6M9 13h6"/></svg></span>App Power &amp; Battery Control</div>
+    <p class="note" style="margin-top:0;margin-bottom:10px;">Select apps below and assign real Android power policy: <b>Unrestricted</b> (max gaming power), <b>Basic</b> (default optimized), or <b>Restricted</b> (block background drain).</p>
+
+    <input type="text" id="app-search-input" oninput="filterBatteryApps()" placeholder="Search installed apps (e.g. BGMI, Instagram)..." style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;border:1px solid #cbd5e1;font-size:13px;margin-bottom:10px;outline:none;background:#f8fafc;">
+
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+      <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#334155;cursor:pointer;">
+        <input type="checkbox" id="select-all-apps" onchange="toggleSelectAllApps(this.checked)" style="width:16px;height:16px;accent-color:#10b981;">
+        Select All Visible
+      </label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" onclick="applySelectedBatteryMode('unrestricted')" style="padding:7px 10px;border-radius:10px;border:none;background:#10b981;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Unrestricted</button>
+        <button type="button" onclick="applySelectedBatteryMode('basic')" style="padding:7px 10px;border-radius:10px;border:1px solid #cbd5e1;background:#f1f5f9;color:#0f172a;font-size:11px;font-weight:700;cursor:pointer;">Basic</button>
+        <button type="button" onclick="applySelectedBatteryMode('restricted')" style="padding:7px 10px;border-radius:10px;border:none;background:#ef4444;color:#fff;font-size:11px;font-weight:700;cursor:pointer;">Restricted</button>
+      </div>
+    </div>
+
+    <div id="battery-app-list" style="max-height:360px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:2px;">
+      <div style="text-align:center;padding:20px;font-size:12px;color:#64748b;">Loading installed apps...</div>
+    </div>
+  </div>
 </section>
 
 <section class="page" id="page-bgmi">
@@ -1145,6 +1168,119 @@ document.addEventListener('DOMContentLoaded', function() {
       applyBoostVisual(window.AndroidBridge.getGamingBoostState());
     }
   } catch (e) {}
+});
+</script>
+
+
+<script>
+var allInstalledApps = [];
+var selectedAppPkgs = {};
+
+function getModeBadgeHtml(mode) {
+  if (mode === 'unrestricted') {
+    return '<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:#dcfce7;color:#15803d;">Unrestricted</span>';
+  }
+  if (mode === 'restricted') {
+    return '<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:#fee2e2;color:#b91c1c;">Restricted</span>';
+  }
+  return '<span style="font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:#e2e8f0;color:#475569;">Basic</span>';
+}
+
+function updateSelectedCountUi() {
+  var c = Object.keys(selectedAppPkgs).filter(function(k) { return selectedAppPkgs[k]; }).length;
+  var tag = document.getElementById('selected-app-count');
+  if (tag) tag.textContent = c + ' SELECTED';
+}
+
+function renderBatteryApps() {
+  var listEl = document.getElementById('battery-app-list');
+  if (!listEl) return;
+  var q = (document.getElementById('app-search-input')?.value || '').toLowerCase().trim();
+  var filtered = allInstalledApps.filter(function(app) {
+    return !q || app.name.toLowerCase().indexOf(q) !== -1 || app.pkg.toLowerCase().indexOf(q) !== -1;
+  });
+  if (!filtered.length) {
+    listEl.innerHTML = '<div style="text-align:center;padding:18px;font-size:12px;color:#64748b;">No matching apps found</div>';
+    return;
+  }
+  var html = '';
+  for (var i = 0; i < filtered.length; i++) {
+    var a = filtered[i];
+    var checked = selectedAppPkgs[a.pkg] ? 'checked' : '';
+    html += '<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;cursor:pointer;">'
+      + '<div style="display:flex;align-items:center;gap:10px;min-width:0;">'
+      + '<input type="checkbox" ' + checked + ' onchange="toggleSingleApp(\'' + a.pkg + '\', this.checked)" style="width:16px;height:16px;accent-color:#10b981;flex-shrink:0;">'
+      + '<div style="min-width:0;">'
+      + '<div style="font-size:13px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + a.name + '</div>'
+      + '<div style="font-size:11px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + a.pkg + '</div>'
+      + '</div></div>'
+      + '<div style="flex-shrink:0;">' + getModeBadgeHtml(a.mode) + '</div>'
+      + '</label>';
+  }
+  listEl.innerHTML = html;
+  updateSelectedCountUi();
+}
+
+function toggleSingleApp(pkg, isChecked) {
+  if (isChecked) selectedAppPkgs[pkg] = true;
+  else delete selectedAppPkgs[pkg];
+  updateSelectedCountUi();
+}
+
+function toggleSelectAllApps(isChecked) {
+  var q = (document.getElementById('app-search-input')?.value || '').toLowerCase().trim();
+  for (var i = 0; i < allInstalledApps.length; i++) {
+    var app = allInstalledApps[i];
+    if (!q || app.name.toLowerCase().indexOf(q) !== -1 || app.pkg.toLowerCase().indexOf(q) !== -1) {
+      if (isChecked) selectedAppPkgs[app.pkg] = true;
+      else delete selectedAppPkgs[app.pkg];
+    }
+  }
+  renderBatteryApps();
+}
+
+function filterBatteryApps() {
+  var sa = document.getElementById('select-all-apps');
+  if (sa) sa.checked = false;
+  renderBatteryApps();
+}
+
+function loadBatteryAppsList() {
+  try {
+    if (window.AndroidBridge && window.AndroidBridge.getInstalledAppsJson) {
+      var raw = window.AndroidBridge.getInstalledAppsJson();
+      allInstalledApps = JSON.parse(raw || '[]');
+      renderBatteryApps();
+    }
+  } catch (e) {}
+}
+
+function applySelectedBatteryMode(mode) {
+  var pkgs = Object.keys(selectedAppPkgs).filter(function(k) { return selectedAppPkgs[k]; });
+  if (!pkgs.length) {
+    alert('Select at least one app first.');
+    return;
+  }
+  if (window.AndroidBridge && window.AndroidBridge.setAppsBatteryMode) {
+    window.AndroidBridge.setAppsBatteryMode(JSON.stringify(pkgs), mode);
+  }
+}
+
+window.onBatteryModeApplied = function(ok, count, mode) {
+  if (!ok) return;
+  for (var i = 0; i < allInstalledApps.length; i++) {
+    if (selectedAppPkgs[allInstalledApps[i].pkg]) {
+      allInstalledApps[i].mode = mode;
+    }
+  }
+  selectedAppPkgs = {};
+  var sa = document.getElementById('select-all-apps');
+  if (sa) sa.checked = false;
+  renderBatteryApps();
+};
+
+document.addEventListener('DOMContentLoaded', function() {
+  setTimeout(loadBatteryAppsList, 300);
 });
 </script>
 

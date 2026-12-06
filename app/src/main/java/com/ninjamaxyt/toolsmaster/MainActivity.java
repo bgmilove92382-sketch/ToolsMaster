@@ -534,6 +534,68 @@ public class MainActivity extends AppCompatActivity {
         }
 
                 @JavascriptInterface
+        public String getInstalledAppsJson() {
+            try {
+                PackageManager pm = getPackageManager();
+                java.util.List<android.content.pm.ApplicationInfo> apps = pm.getInstalledApplications(0);
+                org.json.JSONArray arr = new org.json.JSONArray();
+                android.content.SharedPreferences prefs = getSharedPreferences("tm_app_battery_modes", MODE_PRIVATE);
+                java.util.List<org.json.JSONObject> list = new java.util.ArrayList<>();
+                for (android.content.pm.ApplicationInfo ai : apps) {
+                    if (ai.packageName.equals(getPackageName())) continue;
+                    boolean isSystem = (ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+                    boolean isUpdatedSystem = (ai.flags & android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
+                    if (isSystem && !isUpdatedSystem && pm.getLaunchIntentForPackage(ai.packageName) == null) continue;
+                    String label = pm.getApplicationLabel(ai).toString();
+                    org.json.JSONObject obj = new org.json.JSONObject();
+                    obj.put("name", label);
+                    obj.put("pkg", ai.packageName);
+                    obj.put("mode", prefs.getString(ai.packageName, "basic"));
+                    list.add(obj);
+                }
+                java.util.Collections.sort(list, (a, b) -> a.optString("name").compareToIgnoreCase(b.optString("name")));
+                for (org.json.JSONObject o : list) arr.put(o);
+                return arr.toString();
+            } catch (Throwable t) {
+                return "[]";
+            }
+        }
+
+        @JavascriptInterface
+        public void setAppsBatteryMode(final String pkgsJson, final String mode) {
+            new Thread(() -> {
+                try {
+                    if (!isShizukuConnectedAndGranted()) {
+                        runOnUiThread(() -> {
+                            Toast.makeText(MainActivity.this, "Enable Shizuku Service first", Toast.LENGTH_SHORT).show();
+                            runJs("if(window.onBatteryModeApplied) window.onBatteryModeApplied(false, 0, '');");
+                        });
+                        return;
+                    }
+                    org.json.JSONArray arr = new org.json.JSONArray(pkgsJson);
+                    java.util.List<String> pkgs = new java.util.ArrayList<>();
+                    for (int i = 0; i < arr.length(); i++) {
+                        pkgs.add(arr.getString(i));
+                    }
+                    int applied = ConfigEngine.applyAppBatteryMode(pkgs, mode);
+                    android.content.SharedPreferences.Editor ed = getSharedPreferences("tm_app_battery_modes", MODE_PRIVATE).edit();
+                    for (String p : pkgs) ed.putString(p, mode);
+                    ed.apply();
+                    final String modeLabel = "unrestricted".equals(mode) ? "Unrestricted" : ("restricted".equals(mode) ? "Restricted" : "Basic");
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this, modeLabel + " applied to " + applied + " app(s)", Toast.LENGTH_SHORT).show();
+                        runJs("if(window.onBatteryModeApplied) window.onBatteryModeApplied(true, " + applied + ", '" + mode + "');");
+                    });
+                } catch (Throwable t) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                        runJs("if(window.onBatteryModeApplied) window.onBatteryModeApplied(false, 0, '');");
+                    });
+                }
+            }).start();
+        }
+
+                @JavascriptInterface
         public void clearAirZip() {
             selectedAirZipUri = null;
             new Thread(() -> {
