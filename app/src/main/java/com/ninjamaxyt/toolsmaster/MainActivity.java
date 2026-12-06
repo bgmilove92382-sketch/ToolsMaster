@@ -501,48 +501,28 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        @JavascriptInterface
         public void clearAirZip() {
             selectedAirZipUri = null;
             new Thread(() -> {
                 try {
-                    String base = android.os.Environment.getExternalStorageDirectory().getAbsolutePath()
-                        + "/Android/data/" + BGMI_PKG + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/Paks";
-                    java.io.File paksDir = new java.io.File(base);
-                    if (paksDir.exists() && paksDir.isDirectory()) {
-                        java.io.File[] children = paksDir.listFiles();
-                        if (children != null) {
-                            for (java.io.File f : children) {
-                                String n = f.getName().toLowerCase();
-                                if (!n.equals("puffer_temp") && !n.equals("filelist.json") && !n.equals("version.ini")) {
-                                    deleteDirSafe(f);
-                                }
-                            }
-                        }
-                    }
-                    java.io.File puffer = new java.io.File(base, "puffer_temp");
-                    if (puffer.exists() && puffer.isDirectory()) {
-                        java.io.File[] pf = puffer.listFiles();
-                        if (pf != null) {
-                            for (java.io.File x : pf) deleteDirSafe(x);
-                        }
+                    String paks = "/storage/emulated/0/Android/data/" + BGMI_PKG + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/Paks";
+                    String cmd = "rm -rf " + paks + "/puffer_temp/* && find " + paks + " -maxdepth 1 -type f ! -name 'filelist.json' ! -name 'version.ini' -delete";
+                    if (isShizukuConnectedAndGranted()) {
+                        Process p = Shizuku.newProcess(new String[]{"sh", "-c", cmd}, null, null);
+                        p.waitFor();
                     }
                     runOnUiThread(() -> Toast.makeText(
                         MainActivity.this, "Potato Graphics removed from Paks", Toast.LENGTH_SHORT
                     ).show());
-                } catch (Throwable ignored) {}
+                } catch (Throwable t) {
+                    runOnUiThread(() -> Toast.makeText(
+                        MainActivity.this, "Remove error: " + t.getMessage(), Toast.LENGTH_SHORT
+                    ).show());
+                }
             }).start();
         }
 
-        private void deleteDirSafe(java.io.File f) {
-            if (f == null || !f.exists()) return;
-            if (f.isDirectory()) {
-                java.io.File[] list = f.listFiles();
-                if (list != null) for (java.io.File c : list) deleteDirSafe(c);
-            }
-            try { f.delete(); } catch (Throwable ignored) {}
-        }
-
+        @JavascriptInterface
         public void pickAirZipFile() {
             runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -622,18 +602,4 @@ public class MainActivity extends AppCompatActivity {
             return "";
         }
     }
-
-
-        @android.webkit.JavascriptInterface
-        public void removePotatoGraphics() {
-            new Thread(() -> {
-                try {
-                    ConfigEngine.removePotatoGraphics(MainActivity.this, BGMI_PKG);
-                    runOnUiThread(() -> android.widget.Toast.makeText(
-                        MainActivity.this, "Potato Graphics removed from Paks", android.widget.Toast.LENGTH_SHORT
-                    ).show());
-                } catch (Throwable ignored) {}
-            }).start();
-        }
-
 }
