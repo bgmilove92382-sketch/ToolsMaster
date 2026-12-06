@@ -542,34 +542,29 @@ public class MainActivity extends AppCompatActivity {
                 java.util.List<org.json.JSONObject> list = new java.util.ArrayList<>();
                 for (android.content.pm.ApplicationInfo ai : apps) {
                     if (ai.packageName.equals(getPackageName())) continue;
-                    String label = pm.getApplicationLabel(ai).toString();
                     boolean isSystem = (ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+                    if (isSystem) continue;
+                    String label = pm.getApplicationLabel(ai).toString();
                     String iconB64 = "";
                     try {
                         android.graphics.drawable.Drawable d = pm.getApplicationIcon(ai);
-                        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888);
+                        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(72, 72, android.graphics.Bitmap.Config.ARGB_8888);
                         android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
-                        d.setBounds(0, 0, 64, 64);
+                        d.setBounds(0, 0, 72, 72);
                         d.draw(canvas);
                         java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
-                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 85, baos);
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 90, baos);
                         iconB64 = "data:image/png;base64," + android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
                         bmp.recycle();
                     } catch (Throwable ignored) {}
                     org.json.JSONObject obj = new org.json.JSONObject();
                     obj.put("name", label);
                     obj.put("pkg", ai.packageName);
-                    obj.put("sys", isSystem);
                     obj.put("icon", iconB64);
                     obj.put("mode", prefs.getString(ai.packageName, "optimized"));
                     list.add(obj);
                 }
-                java.util.Collections.sort(list, (a, b) -> {
-                    boolean sa = a.optBoolean("sys", false);
-                    boolean sb = b.optBoolean("sys", false);
-                    if (sa != sb) return sa ? 1 : -1;
-                    return a.optString("name").compareToIgnoreCase(b.optString("name"));
-                });
+                java.util.Collections.sort(list, (a, b) -> a.optString("name").compareToIgnoreCase(b.optString("name")));
                 org.json.JSONArray arr = new org.json.JSONArray();
                 for (org.json.JSONObject o : list) arr.put(o);
                 return arr.toString();
