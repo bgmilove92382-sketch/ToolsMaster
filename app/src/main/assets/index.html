@@ -268,58 +268,58 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
 </style>
 
 
+
+
+
 <style id="tmAirExclusiveBoxStyle">
-  #page-bgmi .tm-air-box {
+  #page-bgmi .tm-air-inline {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 6px 8px;
+    padding: 8px 10px;
+    margin-top: 8px;
     border-radius: 10px;
-    border: 1px solid #d7e2f2;
-    background: #f6f9ff;
-    max-width: 100%;
+    border: 1px solid #e2e8f2;
+    background: #f8faff;
   }
-  #page-bgmi .tm-air-meta {
+  #page-bgmi .tm-air-inline-text {
     min-width: 0;
     flex: 1;
   }
-  #page-bgmi .tm-air-title {
-    font-size: 11px;
-    font-weight: 700;
+  #page-bgmi .tm-air-inline-title {
+    font-size: 12px;
+    font-weight: 600;
     color: #162238;
+  }
+  #page-bgmi .tm-air-inline-sub {
+    font-size: 11px;
+    color: #64748b;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  #page-bgmi .tm-air-sub {
-    font-size: 10px;
-    color: #5b6d88;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  #page-bgmi .tm-air-btns {
+  #page-bgmi .tm-air-inline-btns {
     display: flex;
     align-items: center;
     gap: 6px;
     flex-shrink: 0;
   }
-  #page-bgmi .tm-air-select-btn {
-    padding: 5px 10px;
+  #page-bgmi .tm-air-btn-sel {
+    padding: 5px 11px;
     border-radius: 7px;
     border: 1px solid #2563eb;
     background: #2563eb;
-    color: #ffffff;
+    color: #fff;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
   }
-  #page-bgmi .tm-air-remove-btn {
+  #page-bgmi .tm-air-btn-rem {
     padding: 5px 9px;
     border-radius: 7px;
-    border: 1px solid #f2c2c8;
-    background: #fff3f4;
+    border: 1px solid #f1c4ca;
+    background: #fff5f6;
     color: #cf3b4c;
     font-size: 11px;
     font-weight: 600;
@@ -977,37 +977,36 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 </script>
 
 
+
+
+
 <script id="tmAirExclusiveBoxScript">
 (function(){
-  const STATE_KEY = "tm_potato_air_state_v1";
+  const KEY = "tm_air_potato_clean_v1";
 
-  function loadState(){
+  function loadSt(){
     try {
-      const raw = localStorage.getItem(STATE_KEY);
-      return raw ? JSON.parse(raw) : { fileName: "", markedForRemove: false, active: false };
+      const r = localStorage.getItem(KEY);
+      return r ? JSON.parse(r) : { fileName: "", removeQueued: false };
     } catch(e) {
-      return { fileName: "", markedForRemove: false, active: false };
+      return { fileName: "", removeQueued: false };
     }
   }
 
-  function saveState(st){
-    try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch(e) {}
+  function saveSt(st){
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e) {}
   }
 
-  function setQualityToSuperSmooth(){
+  function selectSuperSmooth(){
     const page = document.getElementById("page-bgmi");
     if (!page) return;
-    const selects = Array.from(page.querySelectorAll("select"));
-    const qSel = selects.find(s =>
-      Array.from(s.options || []).some(o => /super smooth/i.test(o.text || o.value || ""))
-    );
-    if (qSel) {
-      const target = Array.from(qSel.options).find(o => /super smooth/i.test(o.text || o.value || ""));
-      if (target) {
-        qSel.value = target.value;
-        qSel.dispatchEvent(new Event("change", { bubbles: true }));
+    page.querySelectorAll("select").forEach(sel => {
+      const match = Array.from(sel.options || []).find(o => /super smooth/i.test(o.text || o.value || ""));
+      if (match) {
+        sel.value = match.value;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
       }
-    }
+    });
   }
 
   function cleanAirFromQualityDropdown(){
@@ -1026,37 +1025,33 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     });
   }
 
-  function refreshBoxUi(){
-    const st = loadState();
-    const subEl = document.getElementById("tmAirSubText");
-    if (!subEl) return;
-    if (st.markedForRemove) {
-      subEl.textContent = "Remove queued - tap Apply";
+  function updateStatus(){
+    const st = loadSt();
+    const el = document.getElementById("tmAirInlineSub");
+    if (!el) return;
+    if (st.removeQueued) {
+      el.textContent = "Remove queued — tap Apply";
     } else if (st.fileName) {
-      subEl.textContent = st.fileName + (st.active ? " (Ready/Applied)" : "");
+      el.textContent = st.fileName;
     } else {
-      subEl.textContent = "No Potato ZIP selected";
+      el.textContent = "No file selected";
     }
   }
 
-  window.onAirZipPicked = window.onPotatoZipPicked = window.onModuleFilePicked = function(fileName){
-    const cleanName = String(fileName || "").trim();
-    if (!cleanName || !/\.zip$/i.test(cleanName)) return;
-    const st = { fileName: cleanName, markedForRemove: false, active: true };
-    saveState(st);
-    setQualityToSuperSmooth();
-    refreshBoxUi();
+  window.onAirZipPicked = window.onPotatoZipPicked = window.onModuleFilePicked = function(name){
+    const clean = String(name || "").trim();
+    if (!clean || !/\.zip$/i.test(clean)) return;
+    saveSt({ fileName: clean, removeQueued: false });
+    selectSuperSmooth();
+    updateStatus();
   };
 
-  function openPotatoPicker(ev){
-    if (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-    }
-    const st = loadState();
-    st.markedForRemove = false;
-    saveState(st);
-    refreshBoxUi();
+  function pickZip(ev){
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    const st = loadSt();
+    st.removeQueued = false;
+    saveSt(st);
+    updateStatus();
 
     const b = window.AndroidBridge;
     if (b) {
@@ -1071,85 +1066,68 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     if (inp) inp.click();
   }
 
-  function queueRemovePotato(ev){
-    if (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-    }
-    const st = { fileName: "", markedForRemove: true, active: false };
-    saveState(st);
-    refreshBoxUi();
+  function queueRemove(ev){
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    saveSt({ fileName: "", removeQueued: true });
+    updateStatus();
   }
 
-  function findGraphicsCustomizationHeader(){
-    const page = document.getElementById("page-bgmi");
-    if (!page) return null;
-    const allEls = Array.from(page.querySelectorAll("div, span, h1, h2, h3, h4, p"));
-    const heading = allEls.find(el =>
-      el.children.length === 0 && (el.textContent || "").trim() === "Graphics Customization"
-    );
-    if (!heading) return null;
-    return heading.parentElement ? heading.parentElement.parentElement || heading.parentElement : heading;
-  }
-
-  function mountAirExclusiveBox(){
+  function mountInline(){
     cleanAirFromQualityDropdown();
-    if (document.getElementById("tmAirExclusiveBox")) {
-      refreshBoxUi();
-      return;
-    }
-    const row = findGraphicsCustomizationHeader();
-    if (!row) return;
+    const page = document.getElementById("page-bgmi");
+    if (!page || document.getElementById("tmAirInlineBar")) return;
 
-    const box = document.createElement("div");
-    box.id = "tmAirExclusiveBox";
-    box.className = "tm-air-box";
-    box.innerHTML = `
-      <div class="tm-air-meta">
-        <div class="tm-air-title">Air Exclusive (Potato)</div>
-        <div class="tm-air-sub" id="tmAirSubText">No Potato ZIP selected</div>
+    const bar = document.createElement("div");
+    bar.id = "tmAirInlineBar";
+    bar.className = "tm-air-inline";
+    bar.innerHTML = `
+      <div class="tm-air-inline-text">
+        <div class="tm-air-inline-title">Air Exclusive (Potato)</div>
+        <div class="tm-air-inline-sub" id="tmAirInlineSub">No file selected</div>
       </div>
-      <div class="tm-air-btns">
-        <button type="button" class="tm-air-select-btn" id="tmAirSelectBtn">Select</button>
-        <button type="button" class="tm-air-remove-btn" id="tmAirRemoveBtn">Remove</button>
+      <div class="tm-air-inline-btns">
+        <button type="button" class="tm-air-btn-sel" id="tmAirBtnSel">Select</button>
+        <button type="button" class="tm-air-btn-rem" id="tmAirBtnRem">Remove</button>
       </div>
     `;
 
-    row.appendChild(box);
-    document.getElementById("tmAirSelectBtn").addEventListener("click", openPotatoPicker);
-    document.getElementById("tmAirRemoveBtn").addEventListener("click", queueRemovePotato);
-    refreshBoxUi();
+    const allEls = Array.from(page.querySelectorAll("div, span, h1, h2, h3, h4, p"));
+    const heading = allEls.find(el => el.children.length === 0 && (el.textContent || "").trim() === "Graphics Customization");
+    const card = heading ? heading.closest(".card") : null;
+    if (card) {
+      card.appendChild(bar);
+    } else {
+      page.prepend(bar);
+    }
+
+    document.getElementById("tmAirBtnSel").addEventListener("click", pickZip);
+    document.getElementById("tmAirBtnRem").addEventListener("click", queueRemove);
+    updateStatus();
   }
 
-  function bindApplyHook(){
+  function bindApply(){
     const page = document.getElementById("page-bgmi");
-    if (!page || page.dataset.tmAirApplyBound) return;
-    page.dataset.tmAirApplyBound = "1";
-
+    if (!page || page.dataset.tmAirCleanBound) return;
+    page.dataset.tmAirCleanBound = "1";
     page.addEventListener("click", function(ev){
       const btn = ev.target && ev.target.closest("button");
       if (!btn) return;
-      const label = (btn.textContent || "").trim().toLowerCase();
-      if (label.includes("apply")) {
-        const st = loadState();
-        if (st.markedForRemove) {
-          saveState({ fileName: "", markedForRemove: false, active: false });
-          refreshBoxUi();
+      if ((btn.textContent || "").toLowerCase().includes("apply")) {
+        const st = loadSt();
+        if (st.removeQueued) {
+          saveSt({ fileName: "", removeQueued: false });
+          updateStatus();
           if (window.AndroidBridge && typeof window.AndroidBridge.removePotatoGraphics === "function") {
             try { window.AndroidBridge.removePotatoGraphics(); } catch(e) {}
           }
-        } else if (st.fileName) {
-          st.active = true;
-          saveState(st);
-          refreshBoxUi();
         }
       }
     }, true);
   }
 
   function init(){
-    mountAirExclusiveBox();
-    bindApplyHook();
+    mountInline();
+    bindApply();
   }
 
   if (document.readyState === "loading") {
