@@ -1112,5 +1112,41 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 })();
 </script>
 
+
+<script>
+function applyBoostVisual(active) {
+  var cb = document.getElementById('gaming-boost-toggle');
+  var slider = document.getElementById('gaming-boost-slider');
+  var knob = document.getElementById('gaming-boost-knob');
+  var tag = document.getElementById('perf-mode-tag');
+  var sub = document.getElementById('boost-status-sub');
+  if (cb) cb.checked = !!active;
+  if (slider) slider.style.background = active ? '#10b981' : '#cbd5e1';
+  if (knob) knob.style.transform = active ? 'translateX(22px)' : 'translateX(0px)';
+  if (tag) {
+    tag.textContent = active ? 'BOOSTED' : 'NORMAL';
+    tag.style.background = active ? '#dcfce7' : '';
+    tag.style.color = active ? '#15803d' : '';
+  }
+  if (sub) sub.textContent = active ? 'Active · BGMI Priority + 0.5x Smooth UI' : 'Tap switch to activate max tuning';
+}
+function handleGamingBoostToggle(checked) {
+  applyBoostVisual(checked);
+  if (window.AndroidBridge && window.AndroidBridge.toggleGamingBoost) {
+    window.AndroidBridge.toggleGamingBoost(!!checked);
+  }
+}
+window.onGamingBoostResult = function(active) {
+  applyBoostVisual(!!active);
+};
+document.addEventListener('DOMContentLoaded', function() {
+  try {
+    if (window.AndroidBridge && window.AndroidBridge.getGamingBoostState) {
+      applyBoostVisual(window.AndroidBridge.getGamingBoostState());
+    }
+  } catch (e) {}
+});
+</script>
+
 </body>
 </html>

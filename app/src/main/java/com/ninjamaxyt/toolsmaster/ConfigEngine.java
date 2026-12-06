@@ -372,6 +372,26 @@ public class ConfigEngine {
         return ini + "\n" + section + "\n" + replacement + "\n";
     }
 
+    public static void setGamingBoost(String pkg, boolean enable) throws Exception {
+        if (enable) {
+            String cmd = "cmd game mode performance " + pkg + " 2>/dev/null || true; "
+                    + "cmd power set-fixed-performance-mode-enabled true 2>/dev/null || true; "
+                    + "settings put global window_animation_scale 0.5; "
+                    + "settings put global transition_animation_scale 0.5; "
+                    + "settings put global animator_duration_scale 0.5; "
+                    + "pm trim-caches 999G 2>/dev/null || true; "
+                    + "cmd package compile -m speed-profile -f " + pkg + " >/dev/null 2>&1 &";
+            runShizukuShell(cmd);
+        } else {
+            String cmd = "cmd game mode standard " + pkg + " 2>/dev/null || true; "
+                    + "cmd power set-fixed-performance-mode-enabled false 2>/dev/null || true; "
+                    + "settings put global window_animation_scale 1.0; "
+                    + "settings put global transition_animation_scale 1.0; "
+                    + "settings put global animator_duration_scale 1.0;";
+            runShizukuShell(cmd);
+        }
+    }
+
     private static void runShizukuShell(String command) throws Exception {
         try {
             Method newProc = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);

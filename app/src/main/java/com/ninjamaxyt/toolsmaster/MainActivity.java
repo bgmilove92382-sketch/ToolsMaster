@@ -501,6 +501,39 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public void toggleGamingBoost(final boolean enable) {
+            new Thread(() -> {
+                try {
+                    if (!isShizukuConnectedAndGranted()) {
+                        runOnUiThread(() -> {
+                            Toast.makeText(MainActivity.this, "Enable Shizuku Service first", Toast.LENGTH_SHORT).show();
+                            runJs("if(window.onGamingBoostResult) window.onGamingBoostResult(false);");
+                        });
+                        return;
+                    }
+                    ConfigEngine.setGamingBoost(BGMI_PKG, enable);
+                    getSharedPreferences("tm_perf_state", MODE_PRIVATE).edit().putBoolean("gaming_boost", enable).apply();
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this,
+                                enable ? "Gaming Boost Active (Max FPS & Smooth UI)" : "Restored to Normal Default",
+                                Toast.LENGTH_SHORT).show();
+                        runJs("if(window.onGamingBoostResult) window.onGamingBoostResult(" + enable + ");");
+                    });
+                } catch (Throwable t) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this, "Boost error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                        runJs("if(window.onGamingBoostResult) window.onGamingBoostResult(false);");
+                    });
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public boolean getGamingBoostState() {
+            return getSharedPreferences("tm_perf_state", MODE_PRIVATE).getBoolean("gaming_boost", false);
+        }
+
+                @JavascriptInterface
         public void clearAirZip() {
             selectedAirZipUri = null;
             new Thread(() -> {
