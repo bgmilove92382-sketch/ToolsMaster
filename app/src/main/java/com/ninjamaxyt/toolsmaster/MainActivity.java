@@ -537,23 +537,40 @@ public class MainActivity extends AppCompatActivity {
         public String getInstalledAppsJson() {
             try {
                 PackageManager pm = getPackageManager();
-                java.util.List<android.content.pm.ApplicationInfo> apps = pm.getInstalledApplications(0);
-                org.json.JSONArray arr = new org.json.JSONArray();
+                java.util.List<android.content.pm.ApplicationInfo> apps = pm.getInstalledApplications(PackageManager.GET_META_DATA);
                 android.content.SharedPreferences prefs = getSharedPreferences("tm_app_battery_modes", MODE_PRIVATE);
                 java.util.List<org.json.JSONObject> list = new java.util.ArrayList<>();
                 for (android.content.pm.ApplicationInfo ai : apps) {
                     if (ai.packageName.equals(getPackageName())) continue;
-                    boolean isSystem = (ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
-                    boolean isUpdatedSystem = (ai.flags & android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0;
-                    if (isSystem && !isUpdatedSystem && pm.getLaunchIntentForPackage(ai.packageName) == null) continue;
                     String label = pm.getApplicationLabel(ai).toString();
+                    boolean isSystem = (ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0;
+                    String iconB64 = "";
+                    try {
+                        android.graphics.drawable.Drawable d = pm.getApplicationIcon(ai);
+                        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888);
+                        android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+                        d.setBounds(0, 0, 64, 64);
+                        d.draw(canvas);
+                        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                        bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 85, baos);
+                        iconB64 = "data:image/png;base64," + android.util.Base64.encodeToString(baos.toByteArray(), android.util.Base64.NO_WRAP);
+                        bmp.recycle();
+                    } catch (Throwable ignored) {}
                     org.json.JSONObject obj = new org.json.JSONObject();
                     obj.put("name", label);
                     obj.put("pkg", ai.packageName);
-                    obj.put("mode", prefs.getString(ai.packageName, "basic"));
+                    obj.put("sys", isSystem);
+                    obj.put("icon", iconB64);
+                    obj.put("mode", prefs.getString(ai.packageName, "optimized"));
                     list.add(obj);
                 }
-                java.util.Collections.sort(list, (a, b) -> a.optString("name").compareToIgnoreCase(b.optString("name")));
+                java.util.Collections.sort(list, (a, b) -> {
+                    boolean sa = a.optBoolean("sys", false);
+                    boolean sb = b.optBoolean("sys", false);
+                    if (sa != sb) return sa ? 1 : -1;
+                    return a.optString("name").compareToIgnoreCase(b.optString("name"));
+                });
+                org.json.JSONArray arr = new org.json.JSONArray();
                 for (org.json.JSONObject o : list) arr.put(o);
                 return arr.toString();
             } catch (Throwable t) {
@@ -562,40 +579,30 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void setAppsBatteryMode(final String pkgsJson, final String mode) {
+        public void setSingleAppBatteryMode(final String pkg, final String mode) {
             new Thread(() -> {
                 try {
                     if (!isShizukuConnectedAndGranted()) {
                         runOnUiThread(() -> {
                             Toast.makeText(MainActivity.this, "Enable Shizuku Service first", Toast.LENGTH_SHORT).show();
-                            runJs("if(window.onBatteryModeApplied) window.onBatteryModeApplied(false, 0, '');");
                         });
                         return;
                     }
-                    org.json.JSONArray arr = new org.json.JSONArray(pkgsJson);
-                    java.util.List<String> pkgs = new java.util.ArrayList<>();
-                    for (int i = 0; i < arr.length(); i++) {
-                        pkgs.add(arr.getString(i));
-                    }
-                    int applied = ConfigEngine.applyAppBatteryMode(pkgs, mode);
-                    android.content.SharedPreferences.Editor ed = getSharedPreferences("tm_app_battery_modes", MODE_PRIVATE).edit();
-                    for (String p : pkgs) ed.putString(p, mode);
-                    ed.apply();
-                    final String modeLabel = "unrestricted".equals(mode) ? "Unrestricted" : ("restricted".equals(mode) ? "Restricted" : "Basic");
+                    java.util.List<String> single = java.util.Collections.singletonList(pkg);
+                    ConfigEngine.applyAppBatteryMode(single, mode);
+                    getSharedPreferences("tm_app_battery_modes", MODE_PRIVATE).edit().putString(pkg, mode).apply();
+                    final String label = "unrestricted".equals(mode) ? "Unrestricted" : ("restricted".equals(mode) ? "Restricted" : "Optimized");
                     runOnUiThread(() -> {
-                        Toast.makeText(MainActivity.this, modeLabel + " applied to " + applied + " app(s)", Toast.LENGTH_SHORT).show();
-                        runJs("if(window.onBatteryModeApplied) window.onBatteryModeApplied(true, " + applied + ", '" + mode + "');");
+                        Toast.makeText(MainActivity.this, label + " set for " + pkg, Toast.LENGTH_SHORT).show();
+                        runJs("if(window.onSingleBatteryModeApplied) window.onSingleBatteryModeApplied('" + pkg + "', '" + mode + "');");
                     });
                 } catch (Throwable t) {
-                    runOnUiThread(() -> {
-                        Toast.makeText(MainActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
-                        runJs("if(window.onBatteryModeApplied) window.onBatteryModeApplied(false, 0, '');");
-                    });
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show());
                 }
             }).start();
         }
 
-                @JavascriptInterface
+        @JavascriptInterface
         public void clearAirZip() {
             selectedAirZipUri = null;
             new Thread(() -> {
