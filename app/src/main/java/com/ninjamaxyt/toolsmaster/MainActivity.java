@@ -46,6 +46,7 @@ public class MainActivity extends AppCompatActivity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     private final Shizuku.OnRequestPermissionResultListener shizukuPermListener = (requestCode, grantResult) -> {
+        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Shizuku grantResult=" + grantResult, Toast.LENGTH_SHORT).show());
         if (requestCode == REQ_SHIZUKU_PERM) {
             runOnUiThread(this::pushShizukuAndDeviceStateToWeb);
         }
@@ -255,7 +256,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean isShizukuConnectedAndGranted() {
         try {
             if (!Shizuku.pingBinder()) return false;
-            if (Shizuku.isPreV11()) return true;
+            if (Shizuku.isPreV11()) return false;
             return Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
         } catch (Throwable t) {
             return false;
