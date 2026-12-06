@@ -426,46 +426,4 @@ public class ConfigEngine {
         }
         f.delete();
     }
-
-    public static void removePotatoGraphics(android.content.Context ctx, String pkg) {
-        try {
-            String base = android.os.Environment.getExternalStorageDirectory().getAbsolutePath()
-                + "/Android/data/" + pkg + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/Paks";
-            java.io.File paksDir = new java.io.File(base);
-            if (paksDir.exists() && paksDir.isDirectory()) {
-                java.io.File[] children = paksDir.listFiles();
-                if (children != null) {
-                    for (java.io.File f : children) {
-                        String n = f.getName().toLowerCase();
-                        if (!n.equals("puffer_temp") && !n.equals("filelist.json") && !n.equals("version.ini")) {
-                            deleteRecursive(f);
-                        }
-                    }
-                }
-            }
-            java.io.File puffer = new java.io.File(base, "puffer_temp");
-            if (puffer.exists() && puffer.isDirectory()) {
-                java.io.File[] pFiles = puffer.listFiles();
-                if (pFiles != null) {
-                    for (java.io.File pf : pFiles) {
-                        deleteRecursive(pf);
-                    }
-                }
-            }
-        } catch (Throwable ignored) {}
-    }
-
-    private static void deleteRecursive(java.io.File target) {
-        if (target == null || !target.exists()) return;
-        if (target.isDirectory()) {
-            java.io.File[] items = target.listFiles();
-            if (items != null) {
-                for (java.io.File item : items) {
-                    deleteRecursive(item);
-                }
-            }
-        }
-        try { target.delete(); } catch (Throwable ignored) {}
-    }
-
 }

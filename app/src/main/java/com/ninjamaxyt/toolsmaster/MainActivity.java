@@ -508,8 +508,7 @@ public class MainActivity extends AppCompatActivity {
                     String paks = "/storage/emulated/0/Android/data/" + BGMI_PKG + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/Paks";
                     String cmd = "rm -rf " + paks + "/puffer_temp/* && find " + paks + " -maxdepth 1 -type f ! -name 'filelist.json' ! -name 'version.ini' -delete";
                     if (isShizukuConnectedAndGranted()) {
-                        Process p = Shizuku.newProcess(new String[]{"sh", "-c", cmd}, null, null);
-                        p.waitFor();
+                        ConfigEngine.resetToDefault(BGMI_PKG, true);
                     }
                     runOnUiThread(() -> Toast.makeText(
                         MainActivity.this, "Potato Graphics removed from Paks", Toast.LENGTH_SHORT
