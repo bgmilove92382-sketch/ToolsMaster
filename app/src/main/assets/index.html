@@ -827,5 +827,94 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 })();
 </script>
 
+
+<script id="tmBgmiPersistScript">
+(function(){
+  const KEY = "tm_bgmi_persist_v2";
+
+  function readState(){
+    const page = document.getElementById("page-bgmi");
+    if (!page) return null;
+    const state = { selects: {}, checks: {}, inputs: {} };
+    page.querySelectorAll("select").forEach((el, i) => {
+      state.selects[el.id || el.name || ("s_" + i)] = el.value;
+    });
+    page.querySelectorAll("input[type='checkbox']").forEach((el, i) => {
+      state.checks[el.id || el.name || ("c_" + i)] = !!el.checked;
+    });
+    page.querySelectorAll("input:not([type='checkbox']):not([type='file']), textarea").forEach((el, i) => {
+      state.inputs[el.id || el.name || ("i_" + i)] = el.value;
+    });
+    return state;
+  }
+
+  function saveState(){
+    try {
+      const st = readState();
+      if (st) localStorage.setItem(KEY, JSON.stringify(st));
+    } catch(e) {}
+  }
+
+  function restoreState(){
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (!raw) return;
+      const st = JSON.parse(raw);
+      const page = document.getElementById("page-bgmi");
+      if (!page || !st) return;
+
+      if (st.selects) {
+        page.querySelectorAll("select").forEach((el, i) => {
+          const k = el.id || el.name || ("s_" + i);
+          if (k in st.selects && st.selects[k] != null) {
+            el.value = st.selects[k];
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+      }
+      if (st.checks) {
+        page.querySelectorAll("input[type='checkbox']").forEach((el, i) => {
+          const k = el.id || el.name || ("c_" + i);
+          if (k in st.checks) {
+            el.checked = !!st.checks[k];
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+      }
+      if (st.inputs) {
+        page.querySelectorAll("input:not([type='checkbox']):not([type='file']), textarea").forEach((el, i) => {
+          const k = el.id || el.name || ("i_" + i);
+          if (k in st.inputs && st.inputs[k] != null) {
+            el.value = st.inputs[k];
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+          }
+        });
+      }
+    } catch(e) {}
+  }
+
+  function init(){
+    const page = document.getElementById("page-bgmi");
+    if (!page) return;
+    page.addEventListener("change", saveState, true);
+    page.addEventListener("input", saveState, true);
+    page.addEventListener("click", function(ev){
+      if (ev.target && ev.target.closest("button")) {
+        setTimeout(saveState, 120);
+      }
+    }, true);
+    restoreState();
+    setTimeout(restoreState, 250);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+  window.addEventListener("pageshow", restoreState);
+})();
+</script>
+
 </body>
 </html>

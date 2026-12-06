@@ -562,4 +562,23 @@ public class MainActivity extends AppCompatActivity {
             }).start();
         }
     }
+
+    private void tmSaveBgmiPrefs(String jsonStr) {
+        try {
+            getSharedPreferences("tm_bgmi_state", MODE_PRIVATE)
+                .edit()
+                .putString("bgmi_settings_json", jsonStr == null ? "" : jsonStr)
+                .apply();
+        } catch (Throwable ignored) {}
+    }
+
+    private String tmLoadBgmiPrefs() {
+        try {
+            return getSharedPreferences("tm_bgmi_state", MODE_PRIVATE)
+                .getString("bgmi_settings_json", "");
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
 }

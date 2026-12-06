@@ -239,7 +239,7 @@ public class ConfigEngine {
 
     public static String deployAirExclusiveZip(Context ctx, String pkg, Uri zipUri, boolean useShizuku) throws Exception {
         if (zipUri == null) {
-            throw new Exception("Please select a Potato Graphics .zip file first.");
+            throw new Exception("Using built-in/default graphics profile.");
         }
 
         File workDir = new File(ctx.getCacheDir(), "air_exclusive_work");
