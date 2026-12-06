@@ -256,6 +256,17 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
   }
 </style>
 
+
+<style id="tmLogoAndAppVerStyle">
+  .tm-real-app-logo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: inherit;
+    display: block;
+  }
+</style>
+
 </head>
 <body>
 <div class="app">
@@ -265,7 +276,7 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3 4.5 7.2v9.6L12 21l7.5-4.2V7.2L12 3Z"/><path d="m8 12 2.5 2.5L16.5 8.5"/></svg></div>
    <div><div class="brandname">TOOLS MASTER</div><div class="brandtag">GAMING UTILITY</div></div>
   </div>
-  <div class="version">WEBUI PREVIEW · v1.0</div>
+  <div class="version">APP VERSION · v1.0</div>
  </div>
 </header>
 
@@ -773,6 +784,45 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     document.addEventListener("DOMContentLoaded", boot);
   } else {
     boot();
+  }
+})();
+</script>
+
+
+<script id="tmLogoAndAppVerScript">
+(function(){
+  function applyLogoAndAppVersion(){
+    const brandIcon = document.querySelector(".brand-icon, .logo-box, .app-logo, header .icon");
+    if (brandIcon) {
+      brandIcon.style.padding = "0";
+      brandIcon.style.overflow = "hidden";
+      brandIcon.innerHTML = '<img src="app_logo.png" class="tm-real-app-logo" alt="Tools Master" />';
+    } else {
+      const firstSvg = document.querySelector("header svg, .topbar svg, .header svg");
+      if (firstSvg && firstSvg.parentElement) {
+        const p = firstSvg.parentElement;
+        p.style.padding = "0";
+        p.style.overflow = "hidden";
+        p.innerHTML = '<img src="app_logo.png" class="tm-real-app-logo" alt="Tools Master" />';
+      }
+    }
+
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const val = node.nodeValue || "";
+      if (val.includes("WEBUI PREVIEW")) {
+        node.nodeValue = val.replace(/WEBUI PREVIEW/g, "APP VERSION");
+      } else if (/WEBUI/i.test(val) && !node.parentElement?.closest("#installedModulesHost, .tm-mod-card")) {
+        node.nodeValue = val.replace(/WEBUI/gi, "APP VERSION");
+      }
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", applyLogoAndAppVersion);
+  } else {
+    applyLogoAndAppVersion();
   }
 })();
 </script>
