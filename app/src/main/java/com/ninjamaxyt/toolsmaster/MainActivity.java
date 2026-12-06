@@ -204,6 +204,71 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    private void openExternalUrl(String url) {
+        if (url == null || url.isEmpty()) return;
+        try {
+            Intent intent;
+            if (url.startsWith("intent://")) {
+                intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+            } else {
+                intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            }
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Throwable t) {
+            try {
+                if (url.startsWith("intent://")) {
+                    Intent fallback = Intent.parseUri(url, Intent.URI_INTENT_SCHEME);
+                    String fbUrl = fallback.getStringExtra("browser_fallback_url");
+                    if (fbUrl != null && !fbUrl.isEmpty()) {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fbUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        return;
+                    }
+                }
+            } catch (Throwable ignored) {}
+            Toast.makeText(this, "No app found to open link", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private class KsuWebBridge {
+        private final WebView targetWv;
+        private final String modDirPath;
+
+        KsuWebBridge(WebView targetWv, String modDirPath) {
+            this.targetWv = targetWv;
+            this.modDirPath = modDirPath;
+        }
+
+        @JavascriptInterface
+        public void exec(final String cmd, final String optionsJson, final String callbackName) {
+            worker.execute(() -> {
+                String cwd = modDirPath;
+                try {
+                    if (optionsJson != null && !optionsJson.trim().isEmpty()) {
+                        JSONObject opt = new JSONObject(optionsJson);
+                        if (opt.has("cwd") && !opt.isNull("cwd")) {
+                            cwd = opt.getString("cwd");
+                        }
+                    }
+                } catch (Throwable ignored) {}
+
+                final ModuleEngine.KsuExecOutput res = ModuleEngine.runKsuCommand(cmd, cwd);
+                if (callbackName == null || callbackName.isEmpty()) return;
+
+                final String cbQuoted = JSONObject.quote(callbackName);
+                final String outQuoted = JSONObject.quote(res.stdout == null ? "" : res.stdout);
+                final String errQuoted = JSONObject.quote(res.stderr == null ? "" : res.stderr);
+                final String js = "try{if(typeof window[" + cbQuoted + "]==='function'){window[" + cbQuoted + "](" + res.code + "," + outQuoted + "," + errQuoted + ");}}catch(e){}";
+
+                runOnUiThread(() -> {
+                    try {
+                        targetWv.evaluateJavascript(js, null);
+                    } catch (Throwable ignored) {}
+                });
+            });
+        }
+    }
+
     private void showWebroot(String moduleId) {
         java.io.File idx;
         try {
@@ -215,14 +280,76 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(this, "This module has no WebUI", Toast.LENGTH_SHORT).show();
             return;
         }
-        WebView wv = new WebView(this);
+        final String modDirPath = idx.getParentFile() != null && idx.getParentFile().getParentFile() != null
+                ? idx.getParentFile().getParentFile().getAbsolutePath()
+                : "";
+
+        final WebView wv = new WebView(this);
         WebSettings s = wv.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
         s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);
-        wv.setWebViewClient(new WebViewClient());
+        s.setSupportMultipleWindows(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+
+        wv.addJavascriptInterface(new KsuWebBridge(wv, modDirPath), "ksu");
+
+        wv.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                Uri u = request != null ? request.getUrl() : null;
+                return handleWebrootUri(u);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return handleWebrootUri(url != null ? Uri.parse(url) : null);
+            }
+
+            private boolean handleWebrootUri(Uri u) {
+                if (u == null) return false;
+                String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase();
+                if ("http".equals(scheme) || "https".equals(scheme) || "tg".equals(scheme) || "intent".equals(scheme) || "market".equals(scheme)) {
+                    openExternalUrl(u.toString());
+                    return true;
+                }
+                return false;
+            }
+        });
+
+        wv.setWebChromeClient(new android.webkit.WebChromeClient() {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, android.os.Message resultMsg) {
+                WebView.HitTestResult hit = view.getHitTestResult();
+                String extra = hit != null ? hit.getExtra() : null;
+                if (extra != null && !extra.isEmpty()) {
+                    openExternalUrl(extra);
+                    return false;
+                }
+                WebView temp = new WebView(MainActivity.this);
+                temp.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest req) {
+                        if (req != null && req.getUrl() != null) openExternalUrl(req.getUrl().toString());
+                        v.destroy();
+                        return true;
+                    }
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, String url) {
+                        if (url != null) openExternalUrl(url);
+                        v.destroy();
+                        return true;
+                    }
+                });
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(temp);
+                resultMsg.sendToTarget();
+                return true;
+            }
+        });
+
         wv.loadUrl("file://" + idx.getAbsolutePath());
         Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_Light_NoActionBar);
         dlg.setContentView(wv);

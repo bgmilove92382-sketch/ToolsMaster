@@ -847,6 +847,70 @@ public class ModuleEngine {
         return false;
     }
 
+    public static class KsuExecOutput {
+        public final int code;
+        public final String stdout;
+        public final String stderr;
+        public KsuExecOutput(int code, String stdout, String stderr) {
+            this.code = code;
+            this.stdout = stdout;
+            this.stderr = stderr;
+        }
+    }
+
+    public static KsuExecOutput runKsuCommand(String command, String cwd) {
+        try {
+            String effectiveCmd = command == null ? "" : command;
+            if (cwd != null && !cwd.isEmpty()) {
+                java.io.File modDir = new java.io.File(cwd);
+                String modId = modDir.getName();
+                String axPrefix1 = "/data/user_de/0/com.android.shell/axeron/plugins/" + modId;
+                String axPrefix2 = "/data/data/com.android.shell/axeron/plugins/" + modId;
+                effectiveCmd = effectiveCmd
+                        .replace(axPrefix1, modDir.getAbsolutePath())
+                        .replace(axPrefix2, modDir.getAbsolutePath());
+            }
+            String fullCmd = (cwd != null && !cwd.isEmpty())
+                    ? "cd \"" + cwd.replace("\"", "\\\"") + "\" 2>/dev/null; " + effectiveCmd
+                    : effectiveCmd;
+
+            final java.io.InputStream inStream;
+            final java.io.InputStream errStream;
+            final Process localProc;
+            final ShizukuRemoteProcess shizukuProc;
+
+            if (isShizukuReady()) {
+                Method newProcess = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+                newProcess.setAccessible(true);
+                shizukuProc = (ShizukuRemoteProcess) newProcess.invoke(null, new String[]{"sh", "-c", fullCmd}, null, null);
+                if (shizukuProc == null) return new KsuExecOutput(1, "", "Shizuku process creation failed");
+                localProc = null;
+                inStream = shizukuProc.getInputStream();
+                errStream = shizukuProc.getErrorStream();
+            } else {
+                shizukuProc = null;
+                localProc = new ProcessBuilder("sh", "-c", fullCmd).start();
+                inStream = localProc.getInputStream();
+                errStream = localProc.getErrorStream();
+            }
+
+            final StringBuilder errBuf = new StringBuilder();
+            Thread errReader = new Thread(() -> {
+                try {
+                    errBuf.append(readStream(errStream));
+                } catch (Throwable ignored) {}
+            });
+            errReader.start();
+
+            String out = readStream(inStream);
+            int code = (shizukuProc != null) ? shizukuProc.waitFor() : localProc.waitFor();
+            errReader.join(1500);
+            return new KsuExecOutput(code, out, errBuf.toString());
+        } catch (Throwable t) {
+            return new KsuExecOutput(1, "", String.valueOf(t.getMessage()));
+        }
+    }
+
     public static boolean isShizukuReady() {
         try {
             if (!Shizuku.pingBinder()) return false;
