@@ -271,6 +271,9 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
 
 
 
+
+
+
 <style id="tmAirExclusiveBoxStyle">
   #page-bgmi .tm-air-inline {
     display: flex;
@@ -278,7 +281,7 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
     justify-content: space-between;
     gap: 8px;
     padding: 8px 10px;
-    margin-top: 8px;
+    margin-top: 10px;
     border-radius: 10px;
     border: 1px solid #e2e8f2;
     background: #f8faff;
@@ -888,93 +891,10 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 </script>
 
 
-<script id="tmBgmiPersistScript">
-(function(){
-  const KEY = "tm_bgmi_persist_v2";
 
-  function readState(){
-    const page = document.getElementById("page-bgmi");
-    if (!page) return null;
-    const state = { selects: {}, checks: {}, inputs: {} };
-    page.querySelectorAll("select").forEach((el, i) => {
-      state.selects[el.id || el.name || ("s_" + i)] = el.value;
-    });
-    page.querySelectorAll("input[type='checkbox']").forEach((el, i) => {
-      state.checks[el.id || el.name || ("c_" + i)] = !!el.checked;
-    });
-    page.querySelectorAll("input:not([type='checkbox']):not([type='file']), textarea").forEach((el, i) => {
-      state.inputs[el.id || el.name || ("i_" + i)] = el.value;
-    });
-    return state;
-  }
 
-  function saveState(){
-    try {
-      const st = readState();
-      if (st) localStorage.setItem(KEY, JSON.stringify(st));
-    } catch(e) {}
-  }
 
-  function restoreState(){
-    try {
-      const raw = localStorage.getItem(KEY);
-      if (!raw) return;
-      const st = JSON.parse(raw);
-      const page = document.getElementById("page-bgmi");
-      if (!page || !st) return;
 
-      if (st.selects) {
-        page.querySelectorAll("select").forEach((el, i) => {
-          const k = el.id || el.name || ("s_" + i);
-          if (k in st.selects && st.selects[k] != null) {
-            el.value = st.selects[k];
-            el.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-        });
-      }
-      if (st.checks) {
-        page.querySelectorAll("input[type='checkbox']").forEach((el, i) => {
-          const k = el.id || el.name || ("c_" + i);
-          if (k in st.checks) {
-            el.checked = !!st.checks[k];
-            el.dispatchEvent(new Event("change", { bubbles: true }));
-          }
-        });
-      }
-      if (st.inputs) {
-        page.querySelectorAll("input:not([type='checkbox']):not([type='file']), textarea").forEach((el, i) => {
-          const k = el.id || el.name || ("i_" + i);
-          if (k in st.inputs && st.inputs[k] != null) {
-            el.value = st.inputs[k];
-            el.dispatchEvent(new Event("input", { bubbles: true }));
-          }
-        });
-      }
-    } catch(e) {}
-  }
-
-  function init(){
-    const page = document.getElementById("page-bgmi");
-    if (!page) return;
-    page.addEventListener("change", saveState, true);
-    page.addEventListener("input", saveState, true);
-    page.addEventListener("click", function(ev){
-      if (ev.target && ev.target.closest("button")) {
-        setTimeout(saveState, 120);
-      }
-    }, true);
-    restoreState();
-    setTimeout(restoreState, 250);
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
-  } else {
-    init();
-  }
-  window.addEventListener("pageshow", restoreState);
-})();
-</script>
 
 
 
@@ -982,22 +902,23 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 
 <script id="tmAirExclusiveBoxScript">
 (function(){
-  const KEY = "tm_air_potato_clean_v1";
+  const AIR_KEY = "tm_air_potato_v3";
+  const BGMI_KEY = "tm_bgmi_state_v3";
 
-  function loadSt(){
+  function loadAir(){
     try {
-      const r = localStorage.getItem(KEY);
+      const r = localStorage.getItem(AIR_KEY);
       return r ? JSON.parse(r) : { fileName: "", removeQueued: false };
     } catch(e) {
       return { fileName: "", removeQueued: false };
     }
   }
 
-  function saveSt(st){
-    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch(e) {}
+  function saveAir(st){
+    try { localStorage.setItem(AIR_KEY, JSON.stringify(st)); } catch(e) {}
   }
 
-  function selectSuperSmooth(){
+  function setSuperSmooth(){
     const page = document.getElementById("page-bgmi");
     if (!page) return;
     page.querySelectorAll("select").forEach(sel => {
@@ -1009,7 +930,7 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     });
   }
 
-  function cleanAirFromQualityDropdown(){
+  function cleanAirDropdown(){
     const page = document.getElementById("page-bgmi");
     if (!page) return;
     page.querySelectorAll("select").forEach(sel => {
@@ -1025,8 +946,8 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     });
   }
 
-  function updateStatus(){
-    const st = loadSt();
+  function updateAirLabel(){
+    const st = loadAir();
     const el = document.getElementById("tmAirInlineSub");
     if (!el) return;
     if (st.removeQueued) {
@@ -1041,17 +962,18 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
   window.onAirZipPicked = window.onPotatoZipPicked = window.onModuleFilePicked = function(name){
     const clean = String(name || "").trim();
     if (!clean || !/\.zip$/i.test(clean)) return;
-    saveSt({ fileName: clean, removeQueued: false });
-    selectSuperSmooth();
-    updateStatus();
+    saveAir({ fileName: clean, removeQueued: false });
+    setSuperSmooth();
+    saveBgmi();
+    updateAirLabel();
   };
 
-  function pickZip(ev){
+  function onSelectAir(ev){
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-    const st = loadSt();
+    const st = loadAir();
     st.removeQueued = false;
-    saveSt(st);
-    updateStatus();
+    saveAir(st);
+    updateAirLabel();
 
     const b = window.AndroidBridge;
     if (b) {
@@ -1066,16 +988,62 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     if (inp) inp.click();
   }
 
-  function queueRemove(ev){
+  function onRemoveAir(ev){
     if (ev) { ev.preventDefault(); ev.stopPropagation(); }
-    saveSt({ fileName: "", removeQueued: true });
-    updateStatus();
+    saveAir({ fileName: "", removeQueued: true });
+    updateAirLabel();
   }
 
-  function mountInline(){
-    cleanAirFromQualityDropdown();
+  function saveBgmi(){
+    try {
+      const page = document.getElementById("page-bgmi");
+      if (!page) return;
+      const data = { selects: {}, checks: {} };
+      page.querySelectorAll("select").forEach((el, i) => {
+        data.selects[el.id || ("s_" + i)] = el.value;
+      });
+      page.querySelectorAll("input[type='checkbox']").forEach((el, i) => {
+        data.checks[el.id || ("c_" + i)] = !!el.checked;
+      });
+      localStorage.setItem(BGMI_KEY, JSON.stringify(data));
+    } catch(e) {}
+  }
+
+  function restoreBgmi(){
+    try {
+      const raw = localStorage.getItem(BGMI_KEY);
+      if (!raw) return;
+      const st = JSON.parse(raw);
+      const page = document.getElementById("page-bgmi");
+      if (!page || !st) return;
+      if (st.selects) {
+        page.querySelectorAll("select").forEach((el, i) => {
+          const k = el.id || ("s_" + i);
+          if (k in st.selects && st.selects[k] != null) {
+            el.value = st.selects[k];
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+      }
+      if (st.checks) {
+        page.querySelectorAll("input[type='checkbox']").forEach((el, i) => {
+          const k = el.id || ("c_" + i);
+          if (k in st.checks) {
+            el.checked = !!st.checks[k];
+            el.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        });
+      }
+    } catch(e) {}
+  }
+
+  function mountBar(){
+    cleanAirDropdown();
     const page = document.getElementById("page-bgmi");
-    if (!page || document.getElementById("tmAirInlineBar")) return;
+    if (!page || document.getElementById("tmAirInlineBar")) {
+      updateAirLabel();
+      return;
+    }
 
     const bar = document.createElement("div");
     bar.id = "tmAirInlineBar";
@@ -1100,23 +1068,26 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
       page.prepend(bar);
     }
 
-    document.getElementById("tmAirBtnSel").addEventListener("click", pickZip);
-    document.getElementById("tmAirBtnRem").addEventListener("click", queueRemove);
-    updateStatus();
+    document.getElementById("tmAirBtnSel").addEventListener("click", onSelectAir);
+    document.getElementById("tmAirBtnRem").addEventListener("click", onRemoveAir);
+    updateAirLabel();
   }
 
-  function bindApply(){
+  function bindEvents(){
     const page = document.getElementById("page-bgmi");
-    if (!page || page.dataset.tmAirCleanBound) return;
-    page.dataset.tmAirCleanBound = "1";
+    if (!page || page.dataset.tmBoundAll) return;
+    page.dataset.tmBoundAll = "1";
+
+    page.addEventListener("change", saveBgmi, true);
     page.addEventListener("click", function(ev){
       const btn = ev.target && ev.target.closest("button");
       if (!btn) return;
+      saveBgmi();
       if ((btn.textContent || "").toLowerCase().includes("apply")) {
-        const st = loadSt();
+        const st = loadAir();
         if (st.removeQueued) {
-          saveSt({ fileName: "", removeQueued: false });
-          updateStatus();
+          saveAir({ fileName: "", removeQueued: false });
+          updateAirLabel();
           if (window.AndroidBridge && typeof window.AndroidBridge.removePotatoGraphics === "function") {
             try { window.AndroidBridge.removePotatoGraphics(); } catch(e) {}
           }
@@ -1125,16 +1096,19 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     }, true);
   }
 
-  function init(){
-    mountInline();
-    bindApply();
+  function boot(){
+    mountBar();
+    bindEvents();
+    restoreBgmi();
+    updateAirLabel();
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", init);
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
-    init();
+    boot();
   }
+  window.addEventListener("pageshow", () => { restoreBgmi(); updateAirLabel(); });
 })();
 </script>
 

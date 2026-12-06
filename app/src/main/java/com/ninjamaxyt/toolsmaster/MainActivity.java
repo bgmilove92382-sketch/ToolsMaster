@@ -581,4 +581,17 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+
+        @android.webkit.JavascriptInterface
+        public void removePotatoGraphics() {
+            new Thread(() -> {
+                try {
+                    ConfigEngine.removePotatoGraphics(MainActivity.this, BGMI_PKG);
+                    runOnUiThread(() -> android.widget.Toast.makeText(
+                        MainActivity.this, "Potato Graphics removed from Paks", android.widget.Toast.LENGTH_SHORT
+                    ).show());
+                } catch (Throwable ignored) {}
+            }).start();
+        }
+
 }
