@@ -1280,6 +1280,122 @@ window.onSingleBatteryModeApplied = function(pkg, mode) {
 document.addEventListener('DOMContentLoaded', function() {
   setTimeout(loadBatteryAppsList, 300);
 });
+
+
+var wmCountdownInterval = null;
+var wmSecondsLeft = 10;
+
+function updateProfileButtonsUi(prof) {
+  var list = ['gaming', 'smooth', 'normal'];
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
+    var btn = document.getElementById('prof-btn-' + p);
+    if (!btn) continue;
+    if (p === prof) {
+      btn.style.background = (p === 'gaming') ? '#10b981' : '#2563eb';
+      btn.style.color = '#fff';
+      btn.style.borderColor = (p === 'gaming') ? '#10b981' : '#2563eb';
+    } else {
+      btn.style.background = '#fff';
+      btn.style.color = '#0f172a';
+      btn.style.borderColor = '#cbd5e1';
+    }
+  }
+}
+
+function selectTuningProfile(prof) {
+  var logEl = document.getElementById('perf-shell-log');
+  if (logEl) logEl.textContent = '$ applying ' + prof + ' profile via Shizuku...';
+  if (window.AndroidBridge && window.AndroidBridge.applySystemProfile) {
+    window.AndroidBridge.applySystemProfile(prof);
+  } else if (logEl) {
+    logEl.textContent = '$ error: AndroidBridge.applySystemProfile not found';
+  }
+}
+
+window.onTuningLog = function(msg, prof) {
+  updateProfileButtonsUi(prof);
+  var logEl = document.getElementById('perf-shell-log');
+  if (logEl) logEl.textContent = '$ ' + msg;
+};
+
+function triggerDisplayScale(preset) {
+  var logEl = document.getElementById('perf-shell-log');
+  if (logEl) logEl.textContent = '$ executing wm size / density (' + preset + ')...';
+  if (window.AndroidBridge && window.AndroidBridge.setDisplayScaling) {
+    window.AndroidBridge.setDisplayScaling(preset);
+  } else if (logEl) {
+    logEl.textContent = '$ error: AndroidBridge.setDisplayScaling not found';
+  }
+}
+
+window.onDisplayScaled = function(preset, log) {
+  var logEl = document.getElementById('perf-shell-log');
+  if (logEl) logEl.textContent = '$ ' + log;
+  if (wmCountdownInterval) clearInterval(wmCountdownInterval);
+  var box = document.getElementById('wm-confirm-box');
+  if (preset === 'native') {
+    if (box) box.style.display = 'none';
+    return;
+  }
+  wmSecondsLeft = 10;
+  if (box) box.style.display = 'block';
+  var txt = document.getElementById('wm-timer-text');
+  if (txt) txt.textContent = 'Keep new resolution? Auto-resetting in ' + wmSecondsLeft + 's...';
+  wmCountdownInterval = setInterval(function() {
+    wmSecondsLeft--;
+    if (wmSecondsLeft <= 0) {
+      revertDisplayResolution();
+    } else if (txt) {
+      txt.textContent = 'Keep new resolution? Auto-resetting in ' + wmSecondsLeft + 's...';
+    }
+  }, 1000);
+};
+
+function keepDisplayResolution() {
+  if (wmCountdownInterval) clearInterval(wmCountdownInterval);
+  var box = document.getElementById('wm-confirm-box');
+  if (box) box.style.display = 'none';
+  var logEl = document.getElementById('perf-shell-log');
+  if (logEl) logEl.textContent = '$ resolution & density confirmed by user.';
+}
+
+function revertDisplayResolution() {
+  if (wmCountdownInterval) clearInterval(wmCountdownInterval);
+  var box = document.getElementById('wm-confirm-box');
+  if (box) box.style.display = 'none';
+  triggerDisplayScale('native');
+}
+
+function startShaderCompile() {
+  var el = document.getElementById('shader-game-pkg');
+  var pkg = el ? el.value : 'com.pubg.imobile';
+  var btn = document.getElementById('btn-compile-game');
+  var logEl = document.getElementById('perf-shell-log');
+  if (btn) { btn.disabled = true; btn.textContent = 'Compiling...'; }
+  if (logEl) logEl.textContent = '$ running cmd package compile -m speed-profile -f ' + pkg + ' (takes 5-15s)...';
+  if (window.AndroidBridge && window.AndroidBridge.runGameShaderCompile) {
+    window.AndroidBridge.runGameShaderCompile(pkg);
+  } else if (logEl) {
+    logEl.textContent = '$ error: AndroidBridge.runGameShaderCompile not found';
+  }
+}
+
+window.onShaderCompiled = function(ok, log) {
+  var btn = document.getElementById('btn-compile-game');
+  var logEl = document.getElementById('perf-shell-log');
+  if (btn) { btn.disabled = false; btn.textContent = 'Compile & Lock'; }
+  if (logEl) logEl.textContent = '$ ' + log;
+};
+
+setTimeout(function() {
+  try {
+    if (window.AndroidBridge && window.AndroidBridge.getSavedProfile) {
+      updateProfileButtonsUi(window.AndroidBridge.getSavedProfile());
+    }
+  } catch (e) {}
+}, 400);
+
 </script>
 
 </body>
