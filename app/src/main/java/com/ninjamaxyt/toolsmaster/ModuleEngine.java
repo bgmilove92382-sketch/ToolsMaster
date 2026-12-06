@@ -442,6 +442,65 @@ public class ModuleEngine {
         }
     }
 
+    public interface LineCallback {
+        void onLine(String line);
+    }
+
+    public static String executePluginScriptStream(Context ctx, File moduleDir, File scriptFile, LineCallback cb) throws Exception {
+        if (!scriptFile.exists()) {
+            throw new Exception("Script not found: " + scriptFile.getName());
+        }
+        String cmd = "MODDIR=\"" + moduleDir.getAbsolutePath() + "\" TM_RUNTIME=1 sh \"" + scriptFile.getAbsolutePath() + "\" 2>&1";
+        if (isShizukuReady()) {
+            Method newProcess = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+            newProcess.setAccessible(true);
+            ShizukuRemoteProcess proc = (ShizukuRemoteProcess) newProcess.invoke(null, new String[]{"sh", "-c", cmd}, null, null);
+            if (proc == null) throw new Exception("Shizuku process creation failed.");
+            BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line).append("\n");
+                if (cb != null) cb.onLine(line);
+            }
+            int code = proc.waitFor();
+            if (cb != null) cb.onLine("[exit " + code + "]");
+            return sb.toString().trim();
+        } else {
+            Process p = new ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start();
+            BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line).append("\n");
+                if (cb != null) cb.onLine(line);
+            }
+            int code = p.waitFor();
+            if (cb != null) cb.onLine("[exit " + code + "]");
+            return sb.toString().trim();
+        }
+    }
+
+    public static String runActionStream(Context ctx, String moduleId, LineCallback cb) throws Exception {
+        File modDir = new File(getBaseDir(ctx), "plugins/installed/" + safeId(moduleId));
+        File action = new File(modDir, "action.sh");
+        if (!action.exists()) throw new Exception("This module has no action.sh script.");
+        String out = executePluginScriptStream(ctx, modDir, action, cb);
+        writeInstallLog(ctx, moduleId, "[" + nowStr() + "] action.sh output:\n" + out + "\n");
+        return out;
+    }
+
+    public static long dirSize(File f) {
+        if (f == null || !f.exists()) return 0L;
+        if (f.isFile()) return f.length();
+        long sum = 0L;
+        File[] list = f.listFiles();
+        if (list != null) {
+            for (File c : list) sum += dirSize(c);
+        }
+        return sum;
+    }
+
     public static String executePluginScript(Context ctx, File moduleDir, File scriptFile) throws Exception {
         if (!scriptFile.exists()) {
             throw new Exception("Script not found: " + scriptFile.getName());
@@ -507,10 +566,13 @@ public class ModuleEngine {
                 File stFile = new File(d, ".tm_state.json");
                 try {
                     if (stFile.exists()) {
-                        arr.put(new JSONObject(readUtf8(stFile)));
+                        JSONObject existing = new JSONObject(readUtf8(stFile));
+                        existing.put("sizeBytes", dirSize(d));
+                        arr.put(existing);
                     } else if (new File(d, "module.prop").exists()) {
                         Map<String, String> p = parseProp(readUtf8(new File(d, "module.prop")));
                         JSONObject o = new JSONObject();
+                        o.put("sizeBytes", dirSize(d));
                         o.put("id", p.getOrDefault("id", d.getName()));
                         o.put("name", p.getOrDefault("name", d.getName()));
                         o.put("version", p.getOrDefault("version", "1.0"));
@@ -569,7 +631,7 @@ public class ModuleEngine {
     public static boolean isShizukuReady() {
         try {
             if (!Shizuku.pingBinder()) return false;
-            if (Shizuku.isPreV11()) return true;
+            if (Shizuku.isPreV11()) return false;
             return Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED;
         } catch (Throwable t) {
             return false;

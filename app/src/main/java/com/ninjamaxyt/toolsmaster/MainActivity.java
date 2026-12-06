@@ -446,17 +446,28 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void runInstalledModule(final String id) {
-            runOnUiThread(() -> pushModuleStatus("Running action…", id));
+            runOnUiThread(() -> {
+                pushModuleStatus("Running action…", id);
+                runJs("window.tmTermOpen && window.tmTermOpen('Action · " + id.replace("'", "") + "');");
+            });
             worker.execute(() -> {
                 try {
-                    final String out = ModuleEngine.runAction(MainActivity.this, id);
+                    final String out = ModuleEngine.runActionStream(MainActivity.this, id, line -> {
+                        final String escLine = line.replace("\", "\\").replace("'", "\'").replace("
+", " ").replace("", "");
+                        runOnUiThread(() -> runJs("window.tmTermAppend && window.tmTermAppend('" + escLine + "');"));
+                    });
                     runOnUiThread(() -> {
                         pushModuleStatus("Action finished", id);
-                        showTextDialog("Action output · " + id, out);
+                        runJs("window.tmTermDone && window.tmTermDone(true);");
                     });
                 } catch (Throwable t) {
-                    final String msg = String.valueOf(t.getMessage());
-                    runOnUiThread(() -> pushModuleStatus("Action failed", msg));
+                    final String msg = String.valueOf(t.getMessage()).replace("\", "\\").replace("'", "\'").replace("
+", " ");
+                    runOnUiThread(() -> {
+                        pushModuleStatus("Action failed", msg);
+                        runJs("window.tmTermAppend && window.tmTermAppend('ERROR: " + msg + "'); window.tmTermDone && window.tmTermDone(false);");
+                    });
                 }
             });
         }
