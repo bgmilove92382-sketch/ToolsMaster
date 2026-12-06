@@ -137,6 +137,92 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media(min-width:520px){body{padding:18px 0}.app{border-radius:28px;overflow:hidden;box-shadow:0 18px 55px #28466e18;min-height:calc(100vh - 36px)}.nav{top:18px}}
 </style>
+
+<style id="tmRightCardPlusStyle">
+  #page-modules .tm-mod-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    border: 1px solid #e6ecf5;
+    background: #ffffff;
+    padding: 13px;
+    margin-top: 10px;
+  }
+  #page-modules .tm-mod-bg {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    opacity: 0.16;
+    pointer-events: none;
+  }
+  #page-modules .tm-mod-body {
+    position: relative;
+    z-index: 1;
+  }
+  #page-modules .tm-mod-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  #page-modules .tm-mod-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #162238;
+  }
+  #page-modules .tm-mod-ver {
+    font-size: 11px;
+    font-weight: 500;
+    color: #5b6d88;
+    margin-left: 5px;
+  }
+  #page-modules .tm-mod-desc {
+    font-size: 12px;
+    color: #27364e;
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+  #page-modules .tm-mod-meta-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  #page-modules .tm-mod-author {
+    font-size: 11px;
+    color: #67778f;
+  }
+  #page-modules .tm-card-plus-btn {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    border-radius: 9px;
+    border: 1px solid #cfe0ff;
+    background: #eef4ff;
+    color: #2563eb;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  #page-modules .tm-mod-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  #page-modules .tm-mod-actions .btn {
+    padding: 6px 10px;
+    font-size: 11px;
+    border-radius: 8px;
+  }
+</style>
+
 </head>
 <body>
 <div class="app">
@@ -509,6 +595,84 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     document.addEventListener("DOMContentLoaded", bindAll);
   } else {
     bindAll();
+  }
+})();
+</script>
+
+
+<script id="tmRightCardPlusScript">
+(function(){
+  const hasBridge = () => typeof window.AndroidBridge !== "undefined";
+
+  function esc(s){
+    return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
+  window.tmPickFromCardPlus = function(ev){
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    if (hasBridge() && typeof window.AndroidBridge.openModulePicker === "function") {
+      window.AndroidBridge.openModulePicker();
+    } else {
+      const inp = document.getElementById("moduleFile");
+      if (inp) inp.click();
+    }
+  };
+
+  window.renderInstalledModules = function(jsonStr){
+    let list = [];
+    try { list = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr; } catch(e) {}
+    const host = document.getElementById("installedModulesHost") || document.getElementById("axModulesList");
+    if (!host) return;
+    if (!Array.isArray(list) || list.length === 0) {
+      host.innerHTML = "";
+      return;
+    }
+    host.innerHTML = list.map(m => {
+      const bgStyle = m.bannerUrl ? `style="background-image:url('${esc(m.bannerUrl)}?t=${Date.now()}')"` : "";
+      return `
+      <div class="tm-mod-card">
+        <div class="tm-mod-bg" ${bgStyle}></div>
+        <div class="tm-mod-body">
+          <div class="tm-mod-row">
+            <div class="tm-mod-title">${esc(m.name)}<span class="tm-mod-ver">${esc(m.version || "")}</span></div>
+            <button type="button" class="tm-card-plus-btn" title="Select ZIP" onclick="window.tmPickFromCardPlus(event)">+</button>
+          </div>
+          ${m.description ? `<div class="tm-mod-desc">${esc(m.description)}</div>` : ""}
+          <div class="tm-mod-meta-row">
+            <span class="tag ${m.enabled ? 'ready' : ''}">${m.enabled ? 'ENABLED' : 'DISABLED'}</span>
+            <span class="tm-mod-author">By ${esc(m.author || "Unknown")}</span>
+          </div>
+          <div class="tm-mod-actions">
+            <button class="btn soft" onclick="window.tmToggleModule('${esc(m.id)}', ${!m.enabled})">${m.enabled ? 'Disable' : 'Enable'}</button>
+            ${m.hasAction ? `<button class="btn soft" onclick="window.tmRunModule('${esc(m.id)}')">Action</button>` : ""}
+            ${m.hasWebroot ? `<button class="btn primary" onclick="window.tmOpenWebroot('${esc(m.id)}')">WebUI</button>` : ""}
+            <button class="btn ghost" onclick="window.tmModuleLogs('${esc(m.id)}')">Logs</button>
+            <button class="btn ghost" style="color:#d65363" onclick="window.tmUninstallModule('${esc(m.id)}')">Uninstall</button>
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+  };
+
+  function initCardPlus(){
+    const modPage = document.getElementById("page-modules");
+    if (modPage && !document.getElementById("installedModulesHost")) {
+      const div = document.createElement("div");
+      div.id = "installedModulesHost";
+      modPage.appendChild(div);
+    }
+    if (hasBridge() && typeof window.AndroidBridge.refreshInstalledModules === "function") {
+      window.AndroidBridge.refreshInstalledModules();
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initCardPlus);
+  } else {
+    initCardPlus();
   }
 })();
 </script>

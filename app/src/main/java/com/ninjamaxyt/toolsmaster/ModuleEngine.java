@@ -404,6 +404,7 @@ public class ModuleEngine {
             state.put("hasAction", new File(targetDir, "action.sh").exists());
             state.put("hasService", new File(targetDir, "service.sh").exists());
             state.put("hasUninstall", new File(targetDir, "uninstall.sh").exists());
+            state.put("bannerUrl", getModuleBannerUrl(ctx, info.id));
             state.put("hasWebroot", new File(targetDir, "webroot/index.html").exists());
             writeUtf8(new File(targetDir, ".tm_state.json"), state.toString(2));
 
@@ -517,6 +518,7 @@ public class ModuleEngine {
                         o.put("description", p.getOrDefault("description", ""));
                         o.put("enabled", true);
                         o.put("hasAction", new File(d, "action.sh").exists());
+                        o.put("bannerUrl", getModuleBannerUrl(ctx, d.getName()));
                         arr.put(o);
                     }
                 } catch (Exception ignored) {
@@ -673,6 +675,23 @@ public class ModuleEngine {
     public static File getModuleWebrootIndex(Context ctx, String moduleId) {
         File f = new File(getBaseDir(ctx), "plugins/installed/" + safeId(moduleId) + "/webroot/index.html");
         return f.exists() ? f : null;
+    }
+
+
+    public static String getModuleBannerUrl(Context ctx, String moduleId) {
+        File modDir = new File(getBaseDir(ctx), "plugins/installed/" + moduleId);
+        String[] candidates = {
+            "banner.png", "banner.jpg", "banner.jpeg", "banner.webp",
+            "wallpaper.png", "wallpaper.jpg", "wallpaper.webp",
+            "webroot/kurumi.jpg", "webroot/ninja_hypercore.jpg"
+        };
+        for (String rel : candidates) {
+            File f = new File(modDir, rel);
+            if (f.exists() && f.isFile() && f.length() > 0) {
+                return "file://" + f.getAbsolutePath();
+            }
+        }
+        return "";
     }
 
 }
