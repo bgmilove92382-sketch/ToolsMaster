@@ -267,6 +267,66 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
   }
 </style>
 
+
+<style id="tmAirExclusiveBoxStyle">
+  #page-bgmi .tm-air-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 10px;
+    border: 1px solid #d7e2f2;
+    background: #f6f9ff;
+    max-width: 100%;
+  }
+  #page-bgmi .tm-air-meta {
+    min-width: 0;
+    flex: 1;
+  }
+  #page-bgmi .tm-air-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #162238;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #page-bgmi .tm-air-sub {
+    font-size: 10px;
+    color: #5b6d88;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #page-bgmi .tm-air-btns {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  #page-bgmi .tm-air-select-btn {
+    padding: 5px 10px;
+    border-radius: 7px;
+    border: 1px solid #2563eb;
+    background: #2563eb;
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #page-bgmi .tm-air-remove-btn {
+    padding: 5px 9px;
+    border-radius: 7px;
+    border: 1px solid #f2c2c8;
+    background: #fff3f4;
+    color: #cf3b4c;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+</style>
+
 </head>
 <body>
 <div class="app">
@@ -913,6 +973,190 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     init();
   }
   window.addEventListener("pageshow", restoreState);
+})();
+</script>
+
+
+<script id="tmAirExclusiveBoxScript">
+(function(){
+  const STATE_KEY = "tm_potato_air_state_v1";
+
+  function loadState(){
+    try {
+      const raw = localStorage.getItem(STATE_KEY);
+      return raw ? JSON.parse(raw) : { fileName: "", markedForRemove: false, active: false };
+    } catch(e) {
+      return { fileName: "", markedForRemove: false, active: false };
+    }
+  }
+
+  function saveState(st){
+    try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch(e) {}
+  }
+
+  function setQualityToSuperSmooth(){
+    const page = document.getElementById("page-bgmi");
+    if (!page) return;
+    const selects = Array.from(page.querySelectorAll("select"));
+    const qSel = selects.find(s =>
+      Array.from(s.options || []).some(o => /super smooth/i.test(o.text || o.value || ""))
+    );
+    if (qSel) {
+      const target = Array.from(qSel.options).find(o => /super smooth/i.test(o.text || o.value || ""));
+      if (target) {
+        qSel.value = target.value;
+        qSel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  }
+
+  function cleanAirFromQualityDropdown(){
+    const page = document.getElementById("page-bgmi");
+    if (!page) return;
+    page.querySelectorAll("select").forEach(sel => {
+      Array.from(sel.options || []).forEach(opt => {
+        if (/air exclusive/i.test(opt.text || "") || /air exclusive/i.test(opt.value || "")) {
+          if (sel.value === opt.value) {
+            const ss = Array.from(sel.options).find(o => /super smooth/i.test(o.text || o.value || ""));
+            if (ss) sel.value = ss.value;
+          }
+          opt.remove();
+        }
+      });
+    });
+  }
+
+  function refreshBoxUi(){
+    const st = loadState();
+    const subEl = document.getElementById("tmAirSubText");
+    if (!subEl) return;
+    if (st.markedForRemove) {
+      subEl.textContent = "Remove queued - tap Apply";
+    } else if (st.fileName) {
+      subEl.textContent = st.fileName + (st.active ? " (Ready/Applied)" : "");
+    } else {
+      subEl.textContent = "No Potato ZIP selected";
+    }
+  }
+
+  window.onAirZipPicked = window.onPotatoZipPicked = window.onModuleFilePicked = function(fileName){
+    const cleanName = String(fileName || "").trim();
+    if (!cleanName || !/\.zip$/i.test(cleanName)) return;
+    const st = { fileName: cleanName, markedForRemove: false, active: true };
+    saveState(st);
+    setQualityToSuperSmooth();
+    refreshBoxUi();
+  };
+
+  function openPotatoPicker(ev){
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    const st = loadState();
+    st.markedForRemove = false;
+    saveState(st);
+    refreshBoxUi();
+
+    const b = window.AndroidBridge;
+    if (b) {
+      for (const fn of ["pickAirZipFile", "pickPotatoZipFile", "openModulePicker"]) {
+        if (typeof b[fn] === "function") {
+          b[fn]();
+          return;
+        }
+      }
+    }
+    const inp = document.querySelector("#page-bgmi input[type='file']");
+    if (inp) inp.click();
+  }
+
+  function queueRemovePotato(ev){
+    if (ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+    }
+    const st = { fileName: "", markedForRemove: true, active: false };
+    saveState(st);
+    refreshBoxUi();
+  }
+
+  function findGraphicsCustomizationHeader(){
+    const page = document.getElementById("page-bgmi");
+    if (!page) return null;
+    const allEls = Array.from(page.querySelectorAll("div, span, h1, h2, h3, h4, p"));
+    const heading = allEls.find(el =>
+      el.children.length === 0 && (el.textContent || "").trim() === "Graphics Customization"
+    );
+    if (!heading) return null;
+    return heading.parentElement ? heading.parentElement.parentElement || heading.parentElement : heading;
+  }
+
+  function mountAirExclusiveBox(){
+    cleanAirFromQualityDropdown();
+    if (document.getElementById("tmAirExclusiveBox")) {
+      refreshBoxUi();
+      return;
+    }
+    const row = findGraphicsCustomizationHeader();
+    if (!row) return;
+
+    const box = document.createElement("div");
+    box.id = "tmAirExclusiveBox";
+    box.className = "tm-air-box";
+    box.innerHTML = `
+      <div class="tm-air-meta">
+        <div class="tm-air-title">Air Exclusive (Potato)</div>
+        <div class="tm-air-sub" id="tmAirSubText">No Potato ZIP selected</div>
+      </div>
+      <div class="tm-air-btns">
+        <button type="button" class="tm-air-select-btn" id="tmAirSelectBtn">Select</button>
+        <button type="button" class="tm-air-remove-btn" id="tmAirRemoveBtn">Remove</button>
+      </div>
+    `;
+
+    row.appendChild(box);
+    document.getElementById("tmAirSelectBtn").addEventListener("click", openPotatoPicker);
+    document.getElementById("tmAirRemoveBtn").addEventListener("click", queueRemovePotato);
+    refreshBoxUi();
+  }
+
+  function bindApplyHook(){
+    const page = document.getElementById("page-bgmi");
+    if (!page || page.dataset.tmAirApplyBound) return;
+    page.dataset.tmAirApplyBound = "1";
+
+    page.addEventListener("click", function(ev){
+      const btn = ev.target && ev.target.closest("button");
+      if (!btn) return;
+      const label = (btn.textContent || "").trim().toLowerCase();
+      if (label.includes("apply")) {
+        const st = loadState();
+        if (st.markedForRemove) {
+          saveState({ fileName: "", markedForRemove: false, active: false });
+          refreshBoxUi();
+          if (window.AndroidBridge && typeof window.AndroidBridge.removePotatoGraphics === "function") {
+            try { window.AndroidBridge.removePotatoGraphics(); } catch(e) {}
+          }
+        } else if (st.fileName) {
+          st.active = true;
+          saveState(st);
+          refreshBoxUi();
+        }
+      }
+    }, true);
+  }
+
+  function init(){
+    mountAirExclusiveBox();
+    bindApplyHook();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })();
 </script>
 
