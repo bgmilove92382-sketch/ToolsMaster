@@ -304,18 +304,25 @@ public class ModuleEngine {
         if (info == null || !info.valid || info.stagedZip == null || !info.stagedZip.exists()) {
             throw new Exception("Invalid plugin staging package.");
         }
-        if (cb != null) cb.onLine("Installing " + info.name + " (" + info.id + " v" + info.version + ")...");
+        String dispName = (info.name != null && !info.name.isEmpty()) ? info.name : info.id;
+        String dispAuthor = (info.author != null && !info.author.isEmpty()) ? info.author : "Unknown";
+        if (cb != null) {
+            cb.onLine(dispName);
+            cb.onLine("by " + dispAuthor);
+            cb.onLine("- Extracting module files");
+        }
+
         File base = getBaseDir(ctx);
         File installedRoot = new File(base, "plugins/installed");
         File targetDir = new File(installedRoot, info.id);
         File backupDir = new File(base, "backups/" + info.id + "_" + System.currentTimeMillis());
+        boolean hadPreviousInstall = false;
         StringBuilder log = new StringBuilder();
-        log.append("[").append(nowStr()).append("] Installing ").append(info.name)
-           .append(" (").append(info.id).append(" v").append(info.version).append(")\n");
+        log.append("[").append(nowStr()).append("] ").append(dispName).append(" by ").append(dispAuthor).append("\n");
 
         if (targetDir.exists()) {
             copyRecursive(targetDir, backupDir);
-            if (cb != null) cb.onLine("Backed up previous version to " + backupDir.getName());
+            hadPreviousInstall = true;
         }
 
         File tempExtract = new File(base, "cache/extract_" + info.id);
@@ -372,7 +379,6 @@ public class ModuleEngine {
             if (!new File(tempExtract, "module.prop").exists()) {
                 throw new Exception("module.prop missing after extraction.");
             }
-            if (cb != null) cb.onLine("Extracted archive & verified module.prop");
 
             String[] scripts = {"customize.sh", "action.sh", "service.sh", "post-fs-data.sh", "uninstall.sh"};
             for (String s : scripts) {
@@ -403,32 +409,58 @@ public class ModuleEngine {
             state.put("hasWebroot", new File(targetDir, "webroot/index.html").exists());
             writeUtf8(new File(targetDir, ".tm_state.json"), state.toString(2));
 
-            if (runPostInstallHooks) {
-                File custSh = new File(targetDir, "customize.sh");
-                if (custSh.exists()) {
-                    if (cb != null) cb.onLine("--- Running customize.sh ---");
-                    log.append(executePluginScriptStream(ctx, targetDir, custSh, cb)).append("\n");
+            // Only customize.sh failure aborts & rolls back the installation
+            File custSh = new File(targetDir, "customize.sh");
+            if (custSh.exists()) {
+                ScriptExecResult rCust = executePluginScriptDetailed(ctx, targetDir, custSh, info.stagedZip, cb);
+                log.append(rCust.output).append("\n");
+                if (rCust.exitCode != 0) {
+                    if (cb != null) cb.onLine("[exit " + rCust.exitCode + "]");
+                    throw new Exception("customize.sh exited with code " + rCust.exitCode);
                 }
+            }
+
+            // post-fs-data.sh and service.sh log warnings on non-zero exit without failing install
+            if (runPostInstallHooks) {
                 File postFs = new File(targetDir, "post-fs-data.sh");
                 if (postFs.exists()) {
-                    if (cb != null) cb.onLine("--- Running post-fs-data.sh ---");
-                    log.append(executePluginScriptStream(ctx, targetDir, postFs, cb)).append("\n");
+                    ScriptExecResult rPost = executePluginScriptDetailed(ctx, targetDir, postFs, info.stagedZip, cb);
+                    log.append(rPost.output).append("\n");
+                    if (rPost.exitCode != 0) {
+                        String warn = "[warn] post-fs-data.sh exited with " + rPost.exitCode;
+                        log.append(warn).append("\n");
+                        if (cb != null) cb.onLine(warn);
+                    }
                 }
                 File serviceSh = new File(targetDir, "service.sh");
                 if (serviceSh.exists()) {
-                    if (cb != null) cb.onLine("--- Running service.sh ---");
-                    log.append(executePluginScriptStream(ctx, targetDir, serviceSh, cb)).append("\n");
+                    if (cb != null) cb.onLine("- Running service.sh");
+                    ScriptExecResult rSvc = executePluginScriptDetailed(ctx, targetDir, serviceSh, info.stagedZip, cb);
+                    log.append(rSvc.output).append("\n");
+                    if (rSvc.exitCode != 0) {
+                        String warn = "[warn] service.sh exited with " + rSvc.exitCode;
+                        log.append(warn).append("\n");
+                        if (cb != null) cb.onLine(warn);
+                    }
                 }
-            } else {
-                if (cb != null) cb.onLine("Auto-enable disabled: skipped post-install hooks.");
             }
 
-            if (cb != null) cb.onLine("Installation completed successfully.");
+            if (cb != null) cb.onLine("- Done");
             writeInstallLog(ctx, info.id, log.toString());
             return log.toString();
         } catch (Exception e) {
+            // Rollback failed installation cleanly
             deleteRecursive(tempExtract);
-            if (cb != null) cb.onLine("ERROR: " + e.getMessage());
+            deleteRecursive(targetDir);
+            if (hadPreviousInstall && backupDir.exists()) {
+                try {
+                    copyRecursive(backupDir, targetDir);
+                    if (cb != null) cb.onLine("- Rolled back to previous module version");
+                } catch (Throwable ignored) {}
+            } else if (cb != null) {
+                cb.onLine("- Rolled back incomplete installation");
+            }
+            writeInstallLog(ctx, info.id != null ? info.id : "failed", log.toString() + "\nFAILED: " + e.getMessage());
             throw e;
         }
     }
@@ -575,43 +607,97 @@ public class ModuleEngine {
         }
     }
 
+    public static class ScriptExecResult {
+        public final int exitCode;
+        public final String output;
+        public ScriptExecResult(int exitCode, String output) {
+            this.exitCode = exitCode;
+            this.output = output;
+        }
+    }
+
     public interface LineCallback {
         void onLine(String line);
     }
 
-    public static String executePluginScriptStream(Context ctx, File moduleDir, File scriptFile, LineCallback cb) throws Exception {
+    private static File buildWrapperScript(File moduleDir, File scriptFile, File zipFile) throws Exception {
+        File wrapper = new File(moduleDir, ".tm_wrapper_" + scriptFile.getName() + ".sh");
+        String modPath = moduleDir.getAbsolutePath().replace("\"", "\\\"");
+        String zipPath = (zipFile != null && zipFile.exists())
+                ? zipFile.getAbsolutePath().replace("\"", "\\\"")
+                : "";
+        String targetPath = scriptFile.getAbsolutePath().replace("\"", "\\\"");
+
+        StringBuilder sh = new StringBuilder();
+        sh.append("#!/system/bin/sh\n");
+        sh.append("ui_print() { echo \"$1\"; }\n");
+        sh.append("abort() { echo \"$1\"; exit 1; }\n");
+        sh.append("set_perm() { chmod \"$4\" \"$1\" 2>/dev/null; chown \"$2:$3\" \"$1\" 2>/dev/null; }\n");
+        sh.append("set_perm_recursive() { chmod -R \"$5\" \"$1\" 2>/dev/null; chown -R \"$2:$3\" \"$1\" 2>/dev/null; }\n");
+        sh.append("export AXERON=true\n");
+        sh.append("export AXERONVER=10000\n");
+        sh.append("export KSU=false\n");
+        sh.append("export MAGISK_VER=\"AxManager\"\n");
+        sh.append("export MAGISK_VER_CODE=27000\n");
+        sh.append("export BOOTMODE=true\n");
+        sh.append("export MODPATH=\"").append(modPath).append("\"\n");
+        sh.append("export MODDIR=\"").append(modPath).append("\"\n");
+        sh.append("export ZIPFILE=\"").append(zipPath).append("\"\n");
+        sh.append("export TM_RUNTIME=1\n");
+        sh.append("cd \"$MODPATH\" 2>/dev/null || true\n");
+        sh.append(". \"").append(targetPath).append("\"\n");
+
+        writeUtf8(wrapper, sh.toString());
+        wrapper.setReadable(true, false);
+        wrapper.setExecutable(true, false);
+        return wrapper;
+    }
+
+    public static ScriptExecResult executePluginScriptDetailed(Context ctx, File moduleDir, File scriptFile, File zipFile, LineCallback cb) throws Exception {
         if (!scriptFile.exists()) {
             throw new Exception("Script not found: " + scriptFile.getName());
         }
-        String cmd = "MODDIR=\"" + moduleDir.getAbsolutePath() + "\" TM_RUNTIME=1 sh \"" + scriptFile.getAbsolutePath() + "\" 2>&1";
-        if (isShizukuReady()) {
-            Method newProcess = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
-            newProcess.setAccessible(true);
-            ShizukuRemoteProcess proc = (ShizukuRemoteProcess) newProcess.invoke(null, new String[]{"sh", "-c", cmd}, null, null);
-            if (proc == null) throw new Exception("Shizuku process creation failed.");
-            BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) {
-                sb.append(line).append("\n");
-                if (cb != null) cb.onLine(line);
+        File wrapper = buildWrapperScript(moduleDir, scriptFile, zipFile);
+        String cmd = "sh \"" + wrapper.getAbsolutePath() + "\" 2>&1";
+        try {
+            if (isShizukuReady()) {
+                Method newProcess = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
+                newProcess.setAccessible(true);
+                ShizukuRemoteProcess proc = (ShizukuRemoteProcess) newProcess.invoke(null, new String[]{"sh", "-c", cmd}, null, null);
+                if (proc == null) throw new Exception("Shizuku process creation failed.");
+                BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) {
+                    sb.append(line).append("\n");
+                    if (cb != null) cb.onLine(line);
+                }
+                int code = proc.waitFor();
+                return new ScriptExecResult(code, sb.toString().trim());
+            } else {
+                Process p = new ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start();
+                BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+                StringBuilder sb = new StringBuilder();
+                String line;
+                while ((line = br.readLine()) != null) {
+                    sb.append(line).append("\n");
+                    if (cb != null) cb.onLine(line);
+                }
+                int code = p.waitFor();
+                return new ScriptExecResult(code, sb.toString().trim());
             }
-            int code = proc.waitFor();
-            if (cb != null) cb.onLine("[exit " + code + "]");
-            return sb.toString().trim();
-        } else {
-            Process p = new ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start();
-            BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = br.readLine()) != null) {
-                sb.append(line).append("\n");
-                if (cb != null) cb.onLine(line);
-            }
-            int code = p.waitFor();
-            if (cb != null) cb.onLine("[exit " + code + "]");
-            return sb.toString().trim();
+        } finally {
+            try { wrapper.delete(); } catch (Throwable ignored) {}
         }
+    }
+
+    public static String executePluginScriptStream(Context ctx, File moduleDir, File scriptFile, LineCallback cb) throws Exception {
+        ScriptExecResult res = executePluginScriptDetailed(ctx, moduleDir, scriptFile, null, cb);
+        if (cb != null) cb.onLine("[exit " + res.exitCode + "]");
+        if (res.exitCode != 0) {
+            throw new Exception("Script " + scriptFile.getName() + " failed (exit " + res.exitCode + ")");
+        }
+        return res.output;
     }
 
     public static String runActionStream(Context ctx, String moduleId, LineCallback cb) throws Exception {
