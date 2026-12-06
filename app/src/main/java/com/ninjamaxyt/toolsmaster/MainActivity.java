@@ -128,50 +128,62 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
-    private void confirmInstall(final ModuleEngine.InspectionResult r) {
-        if (isFinishing()) return;
-        StringBuilder sb = new StringBuilder();
-        sb.append("Type: ").append(r.packageType).append('\n');
-        if (r.name != null) sb.append("Name: ").append(r.name).append('\n');
-        if (r.id != null && !r.id.isEmpty()) sb.append("ID: ").append(r.id).append('\n');
-        if (r.version != null) sb.append("Version: ").append(r.version).append('\n');
-        if (r.author != null) sb.append("Author: ").append(r.author).append('\n');
-        if (r.description != null && !r.description.isEmpty()) sb.append('\n').append(r.description).append('\n');
-        if (!"APK".equals(r.packageType)) {
-            sb.append("\nScripts: ")
-              .append(r.hasCustomize ? "customize " : "")
-              .append(r.hasAction ? "action " : "")
-              .append(r.hasService ? "service " : "")
-              .append(r.hasPostFs ? "post-fs-data " : "")
-              .append(r.hasUninstall ? "uninstall " : "")
-              .append(r.hasWebroot ? "WebUI" : "").append('\n');
-            sb.append("Runs via ").append(ModuleEngine.isShizukuReady()
-                    ? "Shizuku (shell)." : "the app's own shell (Shizuku not connected).");
-        }
-        new AlertDialog.Builder(this)
-                .setTitle("Install module?")
-                .setMessage(sb.toString())
-                .setPositiveButton("Install", (d, w) -> doInstall(r))
-                .setNegativeButton("Cancel", (d, w) -> {
-                    ModuleEngine.deleteRecursive(r.stagedZip);
-                    pushModuleStatus("Cancelled", "Nothing was installed.");
-                })
-                .show();
+    private ModuleEngine.InspectionResult pendingInstallResult = null;
+
+    private String escJs(String s) {
+        if (s == null) return "";
+        return s.replace("\\", "\\\\")
+                .replace("'", "\\'")
+                .replace("\"", "\\\"")
+                .replace("\n", " ")
+                .replace("\r", "");
     }
 
-    private void doInstall(final ModuleEngine.InspectionResult r) {
+    private void confirmInstall(final ModuleEngine.InspectionResult r) {
+        if (isFinishing()) return;
+        pendingInstallResult = r;
         if ("APK".equals(r.packageType)) {
             installApk(r);
             return;
         }
-        pushModuleStatus("Installing…", r.name == null ? "" : r.name);
+        long sz = (r.stagedZip != null && r.stagedZip.exists()) ? r.stagedZip.length() : 0L;
+        String metaJson = "{"
+                + "\"name\":\"" + escJs(r.name) + "\","
+                + "\"fileName\":\"" + escJs(r.originalFileName) + "\","
+                + "\"version\":\"" + escJs(r.version) + "\","
+                + "\"author\":\"" + escJs(r.author) + "\","
+                + "\"sizeBytes\":" + sz
+                + "}";
+        runJs("window.tmOpenInstallSheet && window.tmOpenInstallSheet(" + metaJson + ");");
+    }
+
+    private void doInstall(final ModuleEngine.InspectionResult r, final boolean autoEnable) {
+        if (r == null) return;
+        if ("APK".equals(r.packageType)) {
+            installApk(r);
+            return;
+        }
+        final String title = "Installing " + (r.originalFileName != null ? r.originalFileName : r.name);
+        runOnUiThread(() -> {
+            pushModuleStatus("Installing…", r.name == null ? "" : r.name);
+            runJs("window.tmTermOpen && window.tmTermOpen('" + escJs(title) + "');");
+        });
         worker.execute(() -> {
             try {
-                ModuleEngine.installPlugin(MainActivity.this, r, true);
-                runOnUiThread(() -> pushModuleStatus("Installed", r.name + " v" + r.version));
+                ModuleEngine.installPluginStream(MainActivity.this, r, autoEnable, line -> {
+                    final String safeLine = escJs(line);
+                    runOnUiThread(() -> runJs("window.tmTermAppend && window.tmTermAppend('" + safeLine + "');"));
+                });
+                runOnUiThread(() -> {
+                    pushModuleStatus("Installed", r.name + " v" + r.version);
+                    runJs("window.tmTermDone && window.tmTermDone(true);");
+                });
             } catch (Throwable t) {
-                final String msg = String.valueOf(t.getMessage());
-                runOnUiThread(() -> pushModuleStatus("Install failed", msg));
+                final String msg = escJs(String.valueOf(t.getMessage()));
+                runOnUiThread(() -> {
+                    pushModuleStatus("Install failed", msg);
+                    runJs("window.tmTermAppend && window.tmTermAppend('ERROR: " + msg + "'); window.tmTermDone && window.tmTermDone(false);");
+                });
             }
         });
     }
@@ -423,6 +435,43 @@ public class MainActivity extends AppCompatActivity {
                 } catch (Throwable t) {
                     Toast.makeText(MainActivity.this, "Cannot open file picker: " + t.getMessage(), Toast.LENGTH_LONG).show();
                 }
+            });
+        }
+
+        @JavascriptInterface
+        public void confirmPendingInstall(final boolean autoEnable) {
+            runOnUiThread(() -> {
+                if (pendingInstallResult != null) {
+                    ModuleEngine.InspectionResult r = pendingInstallResult;
+                    pendingInstallResult = null;
+                    doInstall(r, autoEnable);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void cancelPendingInstall() {
+            runOnUiThread(() -> {
+                if (pendingInstallResult != null) {
+                    ModuleEngine.deleteRecursive(pendingInstallResult.stagedZip);
+                    pendingInstallResult = null;
+                    pushModuleStatus("Cancelled", "Nothing was installed.");
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void batchUninstallModules(final String idsCsv) {
+            worker.execute(() -> {
+                if (idsCsv == null || idsCsv.trim().isEmpty()) return;
+                for (String raw : idsCsv.split(",")) {
+                    String id = raw.trim();
+                    if (id.isEmpty()) continue;
+                    try {
+                        ModuleEngine.uninstallModule(MainActivity.this, id);
+                    } catch (Throwable ignored) {}
+                }
+                runOnUiThread(() -> pushModuleStatus("Uninstalled", "Selected modules removed."));
             });
         }
 

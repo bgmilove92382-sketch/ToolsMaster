@@ -462,38 +462,62 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
  </div>
 </section>
 
-<section class="page" id="page-modules" style="padding-bottom:84px;">
+<section class="page" id="page-modules" style="padding-bottom:92px;">
  <div class="section-head">
-  <div><h2>Modules</h2><p>AxManager-style non-root plugin runtime</p></div>
+  <div><h2>Modules</h2><p>AxManager non-root plugin runtime</p></div>
   <span class="tag">SHIZUKU</span>
  </div>
 
- <div class="card" style="padding:10px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px;">
+ <div class="card" style="padding:10px 14px;margin-bottom:10px;display:flex;align-items:center;gap:8px;border-radius:16px;">
   <span style="font-size:15px;color:#64748b;">🔍</span>
-  <input id="moduleSearchInput" type="text" placeholder="Search installed modules..." oninput="window.filterModulesList(this.value)" style="border:none;outline:none;width:100%;font-size:13px;background:transparent;color:#0f172a;">
+  <input id="moduleSearchInput" type="text" placeholder="Search Module" oninput="window.filterModulesList(this.value)" style="border:none;outline:none;width:100%;font-size:13.5px;background:transparent;color:#0f172a;">
  </div>
 
- <div id="selectedModule" style="font-size:11.5px;color:#64748b;margin:0 4px 8px 4px;" aria-live="polite">Tap + to import .zip or .sh module</div>
+ <div id="selectedModule" style="font-size:11px;color:#64748b;margin:0 4px 6px 4px;" aria-live="polite"></div>
  <input type="file" id="moduleFile" accept=".zip,.sh,.jar,.apk" hidden>
 
  <div id="installedModulesHost"></div>
 
- <button type="button" id="installModule" title="Install Module" style="position:fixed;right:18px;bottom:78px;width:54px;height:54px;border-radius:18px;border:none;background:#2563eb;color:#fff;font-size:26px;font-weight:700;box-shadow:0 10px 24px rgba(37,99,235,0.38);cursor:pointer;z-index:40;display:flex;align-items:center;justify-content:center;">＋</button>
+ <!-- Floating Action Buttons (Flame Commit Uninstall + Plus Install) -->
+ <div style="position:fixed;right:18px;bottom:76px;display:flex;flex-direction:column;align-items:center;gap:12px;z-index:45;">
+  <button type="button" id="btnApplyPendingUninstall" onclick="window.tmCommitPendingUninstalls()" title="Apply Pending Uninstall" style="display:none;width:44px;height:44px;border-radius:14px;border:none;background:#fee2e2;color:#dc2626;font-size:19px;font-weight:800;box-shadow:0 8px 20px rgba(220,38,38,0.28);cursor:pointer;align-items:center;justify-content:center;">🔥</button>
+  <button type="button" id="installModule" title="Install Module" style="width:56px;height:56px;border-radius:18px;border:none;background:#4f46e5;color:#fff;font-size:26px;font-weight:700;box-shadow:0 10px 24px rgba(79,70,229,0.38);cursor:pointer;display:flex;align-items:center;justify-content:center;">＋</button>
+ </div>
 
- <div id="axTerminalModal" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:9999;align-items:flex-end;justify-content:center;padding:12px;">
-  <div style="width:100%;max-width:520px;background:#0b1220;color:#e2e8f0;border-radius:18px;border:1px solid #1e293b;overflow:hidden;box-shadow:0 20px 45px rgba(0,0,0,0.45);">
-   <div style="padding:12px 14px;background:#111827;border-bottom:1px solid #1e293b;display:flex;align-items:center;justify-content:space-between;">
+ <!-- AxManager Bottom Sheet: Install Plugin? -->
+ <div id="axInstallSheet" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:9998;align-items:flex-end;justify-content:center;">
+  <div style="width:100%;max-width:520px;background:#ffffff;border-radius:24px 24px 0 0;padding:14px 20px 24px 20px;box-shadow:0 -12px 35px rgba(0,0,0,0.22);">
+   <div style="width:38px;height:4px;border-radius:99px;background:#cbd5e1;margin:0 auto 14px auto;"></div>
+   <div style="font-size:19px;font-weight:800;color:#0f172a;text-align:center;">Install Plugin?</div>
+   <div id="axSheetSub" style="font-size:12.5px;color:#64748b;text-align:center;margin-top:4px;">Package ready to install</div>
+   <div style="margin-top:16px;padding:12px 14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
     <div>
-     <div id="axTermTitle" style="font-size:13px;font-weight:800;color:#f8fafc;">Executing Module...</div>
-     <div id="axTermSub" style="font-size:11px;color:#38bdf8;">Running via Shizuku shell...</div>
+     <div style="font-size:13.5px;font-weight:700;color:#0f172a;">Auto enabled after install</div>
+     <div style="font-size:11px;color:#64748b;">Run customize.sh &amp; service.sh hooks</div>
     </div>
-    <span id="axTermBadge" style="font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;background:#1d4ed8;color:#fff;">LIVE</span>
+    <input id="axAutoEnableSwitch" class="switch" type="checkbox" checked>
    </div>
-   <pre id="axTermBody" style="margin:0;padding:12px 14px;height:260px;overflow-y:auto;font-family:monospace;font-size:11.5px;line-height:1.55;color:#cbd5e1;white-space:pre-wrap;word-break:break-word;"></pre>
-   <div style="padding:10px 14px;background:#111827;border-top:1px solid #1e293b;display:flex;gap:8px;justify-content:flex-end;">
-    <button type="button" onclick="window.tmTermCopy()" style="padding:7px 12px;border-radius:10px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;font-size:12px;font-weight:700;cursor:pointer;">Copy Log</button>
-    <button type="button" onclick="window.tmTermClose()" style="padding:7px 14px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Close</button>
+   <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+    <button type="button" onclick="window.tmCancelInstallSheet()" style="padding:12px;border-radius:14px;border:none;background:#f1f5f9;color:#334155;font-size:13.5px;font-weight:700;cursor:pointer;">Cancel</button>
+    <button type="button" onclick="window.tmConfirmInstallSheet()" style="padding:12px;border-radius:14px;border:none;background:#4f46e5;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">Install</button>
    </div>
+  </div>
+ </div>
+
+ <!-- AxManager Full-Screen Line-Numbered Live Terminal -->
+ <div id="axTerminalModal" style="display:none;position:fixed;inset:0;background:#f8fafc;z-index:9999;flex-direction:column;">
+  <div style="padding:14px 16px;background:#ffffff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:12px;">
+   <button type="button" onclick="window.tmTermClose()" style="border:none;background:transparent;font-size:20px;color:#0f172a;cursor:pointer;padding:2px 6px;">←</button>
+   <div style="flex:1;min-width:0;">
+    <div id="axTermTitle" style="font-size:15px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Installing Module</div>
+    <div id="axTermSub" style="font-size:11.5px;color:#4f46e5;font-weight:600;">Running...</div>
+   </div>
+   <span id="axTermBadge" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:999px;background:#eef2ff;color:#4f46e5;">RUNNING</span>
+  </div>
+  <div id="axTermBody" style="flex:1;overflow-y:auto;padding:12px 14px;font-family:monospace;font-size:11.5px;line-height:1.55;color:#0f172a;background:#f8fafc;"></div>
+  <div style="padding:12px 16px;background:#ffffff;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:1fr 1.3fr;gap:10px;">
+   <button type="button" onclick="window.tmTermCopy()" style="padding:11px;border-radius:14px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:13px;font-weight:700;cursor:pointer;">📋 Copy log</button>
+   <button type="button" id="axTermCloseBtn" onclick="window.tmTermClose()" style="padding:11px;border-radius:14px;border:none;background:#4f46e5;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">✕ Close</button>
   </div>
  </div>
 </section>
@@ -622,6 +646,8 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 
   window._allModulesCache = [];
   window._expandedModId = null;
+  window._pendingUninstallIds = {};
+  window._termLines = [];
 
   function fmtBytes(b){
     b = Number(b || 0);
@@ -631,45 +657,93 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     return b + " B";
   }
 
+  window.tmOpenInstallSheet = function(meta){
+    const sheet = document.getElementById("axInstallSheet");
+    const sub = document.getElementById("axSheetSub");
+    const sw = document.getElementById("axAutoEnableSwitch");
+    if (sw) sw.checked = true;
+    if (sub && meta) {
+      const sz = fmtBytes(meta.sizeBytes);
+      sub.textContent = (meta.fileName || meta.name || "module.zip") + (sz ? " · " + sz : "");
+    }
+    if (sheet) sheet.style.display = "flex";
+  };
+
+  window.tmCancelInstallSheet = function(){
+    const sheet = document.getElementById("axInstallSheet");
+    if (sheet) sheet.style.display = "none";
+    if (hasBridge() && window.AndroidBridge.cancelPendingInstall) {
+      window.AndroidBridge.cancelPendingInstall();
+    }
+  };
+
+  window.tmConfirmInstallSheet = function(){
+    const sheet = document.getElementById("axInstallSheet");
+    const sw = document.getElementById("axAutoEnableSwitch");
+    const autoEnable = sw ? !!sw.checked : true;
+    if (sheet) sheet.style.display = "none";
+    if (hasBridge() && window.AndroidBridge.confirmPendingInstall) {
+      window.AndroidBridge.confirmPendingInstall(autoEnable);
+    }
+  };
+
   window.tmTermOpen = function(title){
+    window._termLines = [];
     const m = document.getElementById("axTerminalModal");
     const t = document.getElementById("axTermTitle");
     const s = document.getElementById("axTermSub");
     const b = document.getElementById("axTermBadge");
+    const cBtn = document.getElementById("axTermCloseBtn");
     const body = document.getElementById("axTermBody");
     if (t) t.textContent = title || "Running Module";
-    if (s) s.textContent = "Streaming shell commands...";
-    if (b) { b.textContent = "RUNNING"; b.style.background = "#1d4ed8"; }
-    if (body) body.textContent = "$ initializing module runtime...\n";
+    if (s) { s.textContent = "Running..."; s.style.color = "#4f46e5"; }
+    if (b) { b.textContent = "RUNNING"; b.style.background = "#eef2ff"; b.style.color = "#4f46e5"; }
+    if (cBtn) cBtn.textContent = "✕ Close";
+    if (body) body.innerHTML = "";
     if (m) m.style.display = "flex";
+    window.tmTermAppend("Initializing Shizuku non-root runtime...");
   };
 
   window.tmTermAppend = function(line){
     const body = document.getElementById("axTermBody");
     if (!body) return;
-    body.textContent += line + "\n";
+    window._termLines.push(String(line));
+    const idx = window._termLines.length;
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;gap:10px;padding:1px 0;";
+    row.innerHTML = `<span style="min-width:24px;text-align:right;color:#94a3b8;user-select:none;">${idx}</span><span style="flex:1;white-space:pre-wrap;word-break:break-word;">${esc(line)}</span>`;
+    body.appendChild(row);
     body.scrollTop = body.scrollHeight;
   };
 
   window.tmTermDone = function(ok){
     const s = document.getElementById("axTermSub");
     const b = document.getElementById("axTermBadge");
-    if (s) s.textContent = ok ? "Completed successfully" : "Finished with errors";
-    if (b) {
-      b.textContent = ok ? "DONE" : "ERROR";
-      b.style.background = ok ? "#15803d" : "#b91c1c";
+    const cBtn = document.getElementById("axTermCloseBtn");
+    if (s) {
+      s.textContent = ok ? "Completed · exit 0" : "Failed · check output";
+      s.style.color = ok ? "#15803d" : "#dc2626";
     }
+    if (b) {
+      b.textContent = ok ? "COMPLETED" : "ERROR";
+      b.style.background = ok ? "#dcfce7" : "#fee2e2";
+      b.style.color = ok ? "#15803d" : "#dc2626";
+    }
+    if (cBtn) cBtn.textContent = "↻ Re-sync & Close";
   };
 
   window.tmTermClose = function(){
     const m = document.getElementById("axTerminalModal");
     if (m) m.style.display = "none";
+    if (hasBridge() && window.AndroidBridge.refreshInstalledModules) {
+      window.AndroidBridge.refreshInstalledModules();
+    }
   };
 
   window.tmTermCopy = function(){
-    const body = document.getElementById("axTermBody");
-    if (!body) return;
-    if (navigator.clipboard) navigator.clipboard.writeText(body.textContent);
+    if (!window._termLines.length) return;
+    const txt = window._termLines.join("\n");
+    if (navigator.clipboard) navigator.clipboard.writeText(txt);
     toast("Command log copied!");
   };
 
@@ -682,11 +756,34 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     window.renderInstalledModules(window._allModulesCache, q);
   };
 
+  window.tmMarkPendingUninstall = function(id){
+    window._pendingUninstallIds[id] = true;
+    window.renderInstalledModules(window._allModulesCache);
+  };
+
+  window.tmUndoPendingUninstall = function(id){
+    delete window._pendingUninstallIds[id];
+    window.renderInstalledModules(window._allModulesCache);
+  };
+
+  window.tmCommitPendingUninstalls = function(){
+    const ids = Object.keys(window._pendingUninstallIds);
+    if (!ids.length) return;
+    window._pendingUninstallIds = {};
+    if (hasBridge() && window.AndroidBridge.batchUninstallModules) {
+      window.AndroidBridge.batchUninstallModules(ids.join(","));
+    }
+  };
+
   window.renderInstalledModules = function(jsonStr, query){
     let list = [];
     try { list = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr; } catch(e) {}
     if (Array.isArray(list)) window._allModulesCache = list;
     else list = window._allModulesCache || [];
+
+    const flameBtn = document.getElementById("btnApplyPendingUninstall");
+    const pendingCount = Object.keys(window._pendingUninstallIds).length;
+    if (flameBtn) flameBtn.style.display = pendingCount > 0 ? "flex" : "none";
 
     const q = (query !== undefined ? query : (document.getElementById("moduleSearchInput")?.value || "")).trim().toLowerCase();
     const filtered = q ? list.filter(m =>
@@ -699,55 +796,55 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     const host = document.getElementById("installedModulesHost");
     if (!host) return;
     if (!filtered.length) {
-      host.innerHTML = `<div class="card" style="text-align:center;padding:24px 14px;color:#64748b;font-size:12.5px;">${list.length ? "No matching modules found." : "No modules installed yet. Tap + below to import a ZIP or .sh module."}</div>`;
+      host.innerHTML = `<div class="card" style="text-align:center;padding:26px 14px;color:#64748b;font-size:12.5px;">${list.length ? "No matching modules found." : "No plugins installed yet. Tap + below to import a ZIP or .sh plugin."}</div>`;
       return;
     }
 
     host.innerHTML = filtered.map(m => {
       const sz = fmtBytes(m.sizeBytes);
-      const expanded = (window._expandedModId === m.id) || (filtered.length === 1);
+      const isPendingRemove = !!window._pendingUninstallIds[m.id];
+      const expanded = (window._expandedModId === m.id) && !isPendingRemove;
       const authorClean = String(m.author || "Unknown").replace(/^by\s+/i, "");
-      const bannerHtml = m.bannerUrl
-        ? `<div style="height:86px;border-radius:12px;margin-bottom:10px;background:url('${esc(m.bannerUrl)}') center/cover no-repeat;border:1px solid #e2e8f0;"></div>`
-        : "";
+      const bannerBg = m.bannerUrl
+        ? `background-image:linear-gradient(to bottom, rgba(255,255,255,0.82), rgba(255,255,255,0.93)), url('${esc(m.bannerUrl)}');background-size:cover;background-position:center;`
+        : "background:#ffffff;";
       return `
-      <div class="card" style="margin-top:10px;padding:13px;border:1px solid ${m.enabled ? '#cbd5e1' : '#e2e8f0'};opacity:${m.enabled ? '1' : '0.82'};">
-        ${bannerHtml}
+      <div class="card" style="margin-top:10px;padding:14px;border-radius:18px;border:1px solid ${isPendingRemove ? '#fca5a5' : '#e2e8f0'};${bannerBg}transition:all 0.2s;">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;" onclick="window.toggleModCardExpand('${esc(m.id)}')">
           <div style="flex:1;min-width:0;cursor:pointer;">
-            <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;">
-              ${sz ? `<span class="tag" style="font-size:10px;background:#f1f5f9;color:#334155;">${esc(sz)}</span>` : ''}
+            <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:7px;">
+              ${isPendingRemove ? `<span class="tag" style="font-size:10px;background:#fee2e2;color:#dc2626;font-weight:800;">REMOVE · UNINSTALL</span>` : ''}
+              ${sz ? `<span class="tag" style="font-size:10px;background:rgba(241,245,249,0.95);color:#334155;">${esc(sz)}</span>` : ''}
               ${m.hasWebroot ? `<span class="tag ready" style="font-size:10px;">WEBUI</span>` : ''}
-              ${m.hasAction ? `<span class="tag" style="font-size:10px;background:#eff6ff;color:#1d4ed8;">ACTION</span>` : ''}
+              ${m.hasAction ? `<span class="tag" style="font-size:10px;background:#eef2ff;color:#4f46e5;">ACTION</span>` : ''}
               ${m.hasService ? `<span class="tag" style="font-size:10px;background:#f0fdf4;color:#15803d;">SERVICE</span>` : ''}
             </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <strong style="font-size:14.5px;color:#0f172a;">${esc(m.name)}</strong>
-              <span style="font-size:11px;font-weight:700;color:#2563eb;">${esc(m.version)}</span>
-            </div>
-            <div style="font-size:11px;color:#64748b;margin-top:2px;">By ${esc(authorClean)} · <span style="font-family:monospace;">${esc(m.id)}</span></div>
-            ${m.description ? `<p style="font-size:12px;color:#334155;margin:6px 0 0 0;line-height:1.45;">${esc(m.description)}</p>` : ''}
+            <div style="font-size:15.5px;font-weight:800;color:#0f172a;line-height:1.25;">${esc(m.name)}</div>
+            <div style="font-size:11.5px;color:#475569;margin-top:2px;">${esc(m.version)} · By ${esc(authorClean)}</div>
+            ${m.description ? `<p style="font-size:12px;color:#334155;margin:7px 0 0 0;line-height:1.45;">${esc(m.description)}</p>` : ''}
           </div>
-          <label style="display:flex;align-items:center;padding-top:2px;" onclick="event.stopPropagation()">
-            <input class="switch" type="checkbox" ${m.enabled ? 'checked' : ''} onchange="window.tmToggleModule('${esc(m.id)}', this.checked)">
-          </label>
+          <div style="display:flex;align-items:center;padding-top:2px;" onclick="event.stopPropagation()">
+            ${isPendingRemove
+              ? `<button type="button" onclick="window.tmUndoPendingUninstall('${esc(m.id)}')" title="Undo Uninstall" style="width:36px;height:36px;border-radius:12px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:16px;font-weight:800;cursor:pointer;">↺</button>`
+              : `<input class="switch" type="checkbox" ${m.enabled ? 'checked' : ''} onchange="window.tmToggleModule('${esc(m.id)}', this.checked)">`
+            }
+          </div>
         </div>
 
         ${expanded ? `
-        <div style="margin-top:11px;padding-top:10px;border-top:1px solid #f1f5f9;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            ${m.hasAction ? `<button class="btn soft" style="padding:7px 11px;font-size:12px;" onclick="window.tmRunModule('${esc(m.id)}')">▶ Action</button>` : ''}
-            ${m.hasWebroot ? `<button class="btn primary" style="padding:7px 11px;font-size:12px;" onclick="window.tmOpenWebroot('${esc(m.id)}')">🌐 WebUI</button>` : ''}
-            <button class="btn ghost" style="padding:7px 10px;font-size:12px;" onclick="window.tmModuleLogs('${esc(m.id)}')">📄 Logs</button>
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(203,213,225,0.65);display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${m.hasAction ? `<button class="btn soft" style="padding:7px 12px;font-size:12px;border-radius:11px;" onclick="window.tmRunModule('${esc(m.id)}')">▶ Action</button>` : ''}
+            ${m.hasWebroot ? `<button class="btn primary" style="padding:7px 12px;font-size:12px;border-radius:11px;background:#4f46e5;" onclick="window.tmOpenWebroot('${esc(m.id)}')">🌐 WebUI</button>` : ''}
+            <button class="btn ghost" style="padding:7px 10px;font-size:12px;border-radius:11px;" onclick="window.tmModuleLogs('${esc(m.id)}')">📄 Logs</button>
           </div>
-          <button class="btn ghost" style="padding:7px 10px;font-size:12px;color:#dc2626;" onclick="window.tmUninstallModule('${esc(m.id)}')">🗑 Uninstall</button>
+          <button type="button" onclick="window.tmMarkPendingUninstall('${esc(m.id)}')" title="Uninstall" style="width:34px;height:34px;border-radius:11px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:15px;cursor:pointer;">🗑</button>
         </div>` : ''}
       </div>`;
     }).join("");
   };
 
   window.onModuleFilePicked = function(fileName){
-    window.tmTermOpen("Installing " + fileName);
     const lbl = document.getElementById("selectedModule");
     if (lbl) lbl.textContent = "Inspecting: " + fileName + "...";
   };

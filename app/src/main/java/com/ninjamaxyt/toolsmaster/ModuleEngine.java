@@ -300,6 +300,139 @@ public class ModuleEngine {
         ctx.startActivity(intent);
     }
 
+    public static String installPluginStream(Context ctx, InspectionResult info, boolean runPostInstallHooks, LineCallback cb) throws Exception {
+        if (info == null || !info.valid || info.stagedZip == null || !info.stagedZip.exists()) {
+            throw new Exception("Invalid plugin staging package.");
+        }
+        if (cb != null) cb.onLine("Installing " + info.name + " (" + info.id + " v" + info.version + ")...");
+        File base = getBaseDir(ctx);
+        File installedRoot = new File(base, "plugins/installed");
+        File targetDir = new File(installedRoot, info.id);
+        File backupDir = new File(base, "backups/" + info.id + "_" + System.currentTimeMillis());
+        StringBuilder log = new StringBuilder();
+        log.append("[").append(nowStr()).append("] Installing ").append(info.name)
+           .append(" (").append(info.id).append(" v").append(info.version).append(")\n");
+
+        if (targetDir.exists()) {
+            copyRecursive(targetDir, backupDir);
+            if (cb != null) cb.onLine("Backed up previous version to " + backupDir.getName());
+        }
+
+        File tempExtract = new File(base, "cache/extract_" + info.id);
+        deleteRecursive(tempExtract);
+        tempExtract.mkdirs();
+
+        try {
+            if ("SHELL_SCRIPT".equals(info.packageType)) {
+                File dstScript = new File(tempExtract, "action.sh");
+                copyFile(info.stagedZip, dstScript);
+                String prop = "id=" + info.id + "\nname=" + info.name + "\nversion=" + info.version
+                        + "\nversionCode=1\nauthor=Local\ndescription=Shell script plugin\nmode=nonroot\n";
+                writeUtf8(new File(tempExtract, "module.prop"), prop);
+            } else {
+                String canonicalRoot = tempExtract.getCanonicalPath() + File.separator;
+                try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(info.stagedZip)))) {
+                    ZipEntry ze;
+                    while ((ze = zis.getNextEntry()) != null) {
+                        String name = ze.getName().replace('\\', '/');
+                        if (isUnsafeZipPath(name)) throw new Exception("Blocked unsafe ZIP path: " + name);
+                        File outFile = new File(tempExtract, name);
+                        if (!outFile.getCanonicalPath().startsWith(canonicalRoot)
+                                && !outFile.getCanonicalPath().equals(tempExtract.getCanonicalPath())) {
+                            throw new Exception("Path traversal blocked: " + name);
+                        }
+                        if (ze.isDirectory()) {
+                            outFile.mkdirs();
+                        } else {
+                            if (outFile.getParentFile() != null) outFile.getParentFile().mkdirs();
+                            try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                                byte[] buf = new byte[8192];
+                                int len;
+                                while ((len = zis.read(buf)) != -1) fos.write(buf, 0, len);
+                            }
+                        }
+                        zis.closeEntry();
+                    }
+                }
+                File directProp = new File(tempExtract, "module.prop");
+                if (!directProp.exists()) {
+                    File[] kids = tempExtract.listFiles();
+                    if (kids != null && kids.length == 1 && kids[0].isDirectory()
+                            && new File(kids[0], "module.prop").exists()) {
+                        File nested = kids[0];
+                        File flat = new File(base, "cache/flat_" + info.id);
+                        deleteRecursive(flat);
+                        copyRecursive(nested, flat);
+                        deleteRecursive(tempExtract);
+                        tempExtract = flat;
+                    }
+                }
+            }
+
+            if (!new File(tempExtract, "module.prop").exists()) {
+                throw new Exception("module.prop missing after extraction.");
+            }
+            if (cb != null) cb.onLine("Extracted archive & verified module.prop");
+
+            String[] scripts = {"customize.sh", "action.sh", "service.sh", "post-fs-data.sh", "uninstall.sh"};
+            for (String s : scripts) {
+                File sf = new File(tempExtract, s);
+                if (sf.exists()) {
+                    sf.setReadable(true, false);
+                    sf.setExecutable(true, false);
+                }
+            }
+
+            deleteRecursive(targetDir);
+            copyRecursive(tempExtract, targetDir);
+            deleteRecursive(tempExtract);
+
+            JSONObject state = new JSONObject();
+            state.put("id", info.id);
+            state.put("name", info.name);
+            state.put("version", info.version);
+            state.put("versionCode", info.versionCode == null ? "1" : info.versionCode);
+            state.put("author", info.author == null ? "Unknown" : info.author);
+            state.put("description", info.description == null ? "" : info.description);
+            state.put("enabled", runPostInstallHooks);
+            state.put("installedAt", nowStr());
+            state.put("hasAction", new File(targetDir, "action.sh").exists());
+            state.put("hasService", new File(targetDir, "service.sh").exists());
+            state.put("hasUninstall", new File(targetDir, "uninstall.sh").exists());
+            state.put("bannerUrl", getModuleBannerUrl(ctx, info.id));
+            state.put("hasWebroot", new File(targetDir, "webroot/index.html").exists());
+            writeUtf8(new File(targetDir, ".tm_state.json"), state.toString(2));
+
+            if (runPostInstallHooks) {
+                File custSh = new File(targetDir, "customize.sh");
+                if (custSh.exists()) {
+                    if (cb != null) cb.onLine("--- Running customize.sh ---");
+                    log.append(executePluginScriptStream(ctx, targetDir, custSh, cb)).append("\n");
+                }
+                File postFs = new File(targetDir, "post-fs-data.sh");
+                if (postFs.exists()) {
+                    if (cb != null) cb.onLine("--- Running post-fs-data.sh ---");
+                    log.append(executePluginScriptStream(ctx, targetDir, postFs, cb)).append("\n");
+                }
+                File serviceSh = new File(targetDir, "service.sh");
+                if (serviceSh.exists()) {
+                    if (cb != null) cb.onLine("--- Running service.sh ---");
+                    log.append(executePluginScriptStream(ctx, targetDir, serviceSh, cb)).append("\n");
+                }
+            } else {
+                if (cb != null) cb.onLine("Auto-enable disabled: skipped post-install hooks.");
+            }
+
+            if (cb != null) cb.onLine("Installation completed successfully.");
+            writeInstallLog(ctx, info.id, log.toString());
+            return log.toString();
+        } catch (Exception e) {
+            deleteRecursive(tempExtract);
+            if (cb != null) cb.onLine("ERROR: " + e.getMessage());
+            throw e;
+        }
+    }
+
     public static String installPlugin(Context ctx, InspectionResult info, boolean runPostInstallHooks) throws Exception {
         if (info == null || !info.valid || info.stagedZip == null || !info.stagedZip.exists()) {
             throw new Exception("Invalid plugin staging package.");
