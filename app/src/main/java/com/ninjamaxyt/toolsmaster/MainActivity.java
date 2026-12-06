@@ -1,9 +1,12 @@
 package com.ninjamaxyt.toolsmaster;
 
+import android.Manifest;
 import android.app.ActivityManager;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -11,15 +14,22 @@ import java.io.File;
 import android.os.Environment;
 import android.os.StatFs;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.json.JSONObject;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import rikka.shizuku.Shizuku;
 
@@ -27,10 +37,13 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int REQ_SHIZUKU_PERM = 4001;
     private static final int REQ_PICK_AIR_ZIP = 3003;
+    private static final int REQ_PICK_MODULE = 3010;
+    private static final int REQ_POST_NOTIF = 5001;
     private static final String BGMI_PKG = "com.pubg.imobile";
 
     private WebView webView;
     private Uri selectedAirZipUri;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     private final Shizuku.OnRequestPermissionResultListener shizukuPermListener = (requestCode, grantResult) -> {
         if (requestCode == REQ_SHIZUKU_PERM) {
@@ -45,6 +58,163 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         initWebUi();
+        requestNotificationPermissionIfNeeded();
+    }
+
+    // ------------------------------------------------------------------
+    // Module manager helpers
+    // ------------------------------------------------------------------
+
+    private void requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_POST_NOTIF);
+        }
+    }
+
+    /** JSON-quoted JS string literal (safe for quotes, newlines, backslashes). */
+    private static String q(String s) {
+        return JSONObject.quote(s == null ? "" : s);
+    }
+
+    private void runJs(final String js) {
+        if (webView != null) webView.post(() -> webView.evaluateJavascript(js, null));
+    }
+
+    private void pushModuleList() {
+        runJs("if(window.renderInstalledModules) window.renderInstalledModules("
+                + q(ModuleEngine.getInstalledModulesJson(this)) + ");");
+    }
+
+    private void pushModuleStatus(String title, String detail) {
+        runJs("if(window.onModuleInstallStatus) window.onModuleInstallStatus("
+                + q(title) + "," + q(detail) + "," + q(ModuleEngine.getInstalledModulesJson(this)) + ");");
+    }
+
+    private void showTextDialog(String title, String text) {
+        if (isFinishing()) return;
+        TextView tv = new TextView(this);
+        tv.setText(text);
+        tv.setTextIsSelectable(true);
+        tv.setTypeface(Typeface.MONOSPACE);
+        tv.setTextSize(11);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        tv.setPadding(pad, pad, pad, pad);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(tv);
+        new AlertDialog.Builder(this).setTitle(title).setView(sv).setPositiveButton("Close", null).show();
+    }
+
+    private void handleModulePicked(final Uri uri) {
+        try {
+            getContentResolver().takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (Throwable ignored) {
+        }
+        final String name = ModuleEngine.resolveDisplayName(this, uri);
+        runJs("if(window.onModuleFilePicked) window.onModuleFilePicked(" + q(name) + ");");
+        worker.execute(() -> {
+            final ModuleEngine.InspectionResult r = ModuleEngine.inspectUri(MainActivity.this, uri);
+            runOnUiThread(() -> {
+                if (!r.valid) {
+                    String reason = r.errorReason == null ? "Unsupported package." : r.errorReason;
+                    pushModuleStatus("Cannot install", reason);
+                    ModuleEngine.postNotification(MainActivity.this, "Install blocked: " + name, reason, false);
+                    showTextDialog("Cannot install", reason);
+                } else {
+                    confirmInstall(r);
+                }
+            });
+        });
+    }
+
+    private void confirmInstall(final ModuleEngine.InspectionResult r) {
+        if (isFinishing()) return;
+        StringBuilder sb = new StringBuilder();
+        sb.append("Type: ").append(r.packageType).append('\n');
+        if (r.name != null) sb.append("Name: ").append(r.name).append('\n');
+        if (r.id != null && !r.id.isEmpty()) sb.append("ID: ").append(r.id).append('\n');
+        if (r.version != null) sb.append("Version: ").append(r.version).append('\n');
+        if (r.author != null) sb.append("Author: ").append(r.author).append('\n');
+        if (r.description != null && !r.description.isEmpty()) sb.append('\n').append(r.description).append('\n');
+        if (!"APK".equals(r.packageType)) {
+            sb.append("\nScripts: ")
+              .append(r.hasCustomize ? "customize " : "")
+              .append(r.hasAction ? "action " : "")
+              .append(r.hasService ? "service " : "")
+              .append(r.hasPostFs ? "post-fs-data " : "")
+              .append(r.hasUninstall ? "uninstall " : "")
+              .append(r.hasWebroot ? "WebUI" : "").append('\n');
+            sb.append("Runs via ").append(ModuleEngine.isShizukuReady()
+                    ? "Shizuku (shell)." : "the app's own shell (Shizuku not connected).");
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Install module?")
+                .setMessage(sb.toString())
+                .setPositiveButton("Install", (d, w) -> doInstall(r))
+                .setNegativeButton("Cancel", (d, w) -> {
+                    ModuleEngine.deleteRecursive(r.stagedZip);
+                    pushModuleStatus("Cancelled", "Nothing was installed.");
+                })
+                .show();
+    }
+
+    private void doInstall(final ModuleEngine.InspectionResult r) {
+        if ("APK".equals(r.packageType)) {
+            installApk(r);
+            return;
+        }
+        pushModuleStatus("Installing…", r.name == null ? "" : r.name);
+        worker.execute(() -> {
+            try {
+                ModuleEngine.installPlugin(MainActivity.this, r, true);
+                runOnUiThread(() -> pushModuleStatus("Installed", r.name + " v" + r.version));
+            } catch (Throwable t) {
+                final String msg = String.valueOf(t.getMessage());
+                runOnUiThread(() -> pushModuleStatus("Install failed", msg));
+            }
+        });
+    }
+
+    private void installApk(ModuleEngine.InspectionResult r) {
+        if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:" + getPackageName())));
+            pushModuleStatus("Permission needed",
+                    "Allow \"Install unknown apps\" for Tools Master, then pick the APK again.");
+            return;
+        }
+        try {
+            ModuleEngine.launchApkInstaller(this, r.stagedZip);
+            pushModuleStatus("APK installer opened", r.name);
+        } catch (Throwable t) {
+            pushModuleStatus("APK install failed", String.valueOf(t.getMessage()));
+        }
+    }
+
+    private void showWebroot(String moduleId) {
+        java.io.File idx;
+        try {
+            idx = ModuleEngine.getModuleWebrootIndex(this, moduleId);
+        } catch (Throwable t) {
+            idx = null;
+        }
+        if (idx == null) {
+            Toast.makeText(this, "This module has no WebUI", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        WebView wv = new WebView(this);
+        WebSettings s = wv.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowFileAccessFromFileURLs(false);
+        s.setAllowUniversalAccessFromFileURLs(false);
+        wv.setWebViewClient(new WebViewClient());
+        wv.loadUrl("file://" + idx.getAbsolutePath());
+        Dialog dlg = new Dialog(this, android.R.style.Theme_DeviceDefault_Light_NoActionBar);
+        dlg.setContentView(wv);
+        dlg.setOnDismissListener(d -> wv.destroy());
+        dlg.show();
     }
 
     private void initWebUi() {
@@ -167,12 +337,19 @@ public class MainActivity extends AppCompatActivity {
             Shizuku.removeRequestPermissionResultListener(shizukuPermListener);
         } catch (Throwable ignored) {
         }
+        worker.shutdown();
         super.onDestroy();
     }
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PICK_MODULE) {
+            if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+                handleModulePicked(data.getData());
+            }
+            return;
+        }
         if (requestCode == REQ_PICK_AIR_ZIP && resultCode == RESULT_OK && data != null && data.getData() != null) {
             selectedAirZipUri = data.getData();
             try {
@@ -221,6 +398,105 @@ public class MainActivity extends AppCompatActivity {
                     pushShizukuAndDeviceStateToWeb();
                     Toast.makeText(MainActivity.this, "Shizuku error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
                 }
+            });
+        }
+
+        // ---------------- Module manager bridge ----------------
+
+        @JavascriptInterface
+        public void openModulePicker() {
+            runOnUiThread(() -> {
+                try {
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                            "application/zip",
+                            "application/x-zip-compressed",
+                            "application/vnd.android.package-archive",
+                            "application/x-sh",
+                            "text/x-shellscript",
+                            "application/octet-stream"
+                    });
+                    startActivityForResult(i, REQ_PICK_MODULE);
+                } catch (Throwable t) {
+                    Toast.makeText(MainActivity.this, "Cannot open file picker: " + t.getMessage(), Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void refreshInstalledModules() {
+            worker.execute(MainActivity.this::pushModuleList);
+        }
+
+        @JavascriptInterface
+        public void toggleInstalledModule(final String id, final boolean enable) {
+            worker.execute(() -> {
+                try {
+                    String note = ModuleEngine.toggleModule(MainActivity.this, id, enable);
+                    runOnUiThread(() -> pushModuleStatus(enable ? "Enabled" : "Disabled", note));
+                } catch (Throwable t) {
+                    final String msg = String.valueOf(t.getMessage());
+                    runOnUiThread(() -> pushModuleStatus("Toggle failed", msg));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void runInstalledModule(final String id) {
+            runOnUiThread(() -> pushModuleStatus("Running action…", id));
+            worker.execute(() -> {
+                try {
+                    final String out = ModuleEngine.runAction(MainActivity.this, id);
+                    runOnUiThread(() -> {
+                        pushModuleStatus("Action finished", id);
+                        showTextDialog("Action output · " + id, out);
+                    });
+                } catch (Throwable t) {
+                    final String msg = String.valueOf(t.getMessage());
+                    runOnUiThread(() -> pushModuleStatus("Action failed", msg));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void openModuleWebroot(final String id) {
+            runOnUiThread(() -> showWebroot(id));
+        }
+
+        @JavascriptInterface
+        public void showInstalledModuleLogs(final String id) {
+            worker.execute(() -> {
+                String text;
+                try {
+                    text = ModuleEngine.readModuleLogs(MainActivity.this, id);
+                } catch (Throwable t) {
+                    text = "Unable to read logs: " + t.getMessage();
+                }
+                final String shown = text;
+                runOnUiThread(() -> showTextDialog("Logs · " + id, shown));
+            });
+        }
+
+        @JavascriptInterface
+        public void uninstallInstalledModule(final String id) {
+            runOnUiThread(() -> {
+                if (isFinishing()) return;
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Uninstall module?")
+                        .setMessage("Remove " + id + " and its files? uninstall.sh will run first if present.")
+                        .setPositiveButton("Uninstall", (d, w) -> worker.execute(() -> {
+                            try {
+                                String r = ModuleEngine.uninstallModule(MainActivity.this, id);
+                                runOnUiThread(() -> pushModuleStatus("Uninstalled", r));
+                            } catch (Throwable t) {
+                                final String msg = String.valueOf(t.getMessage());
+                                runOnUiThread(() -> pushModuleStatus("Uninstall failed", msg));
+                            }
+                        }))
+                        .setNegativeButton("Cancel", null)
+                        .show();
             });
         }
 

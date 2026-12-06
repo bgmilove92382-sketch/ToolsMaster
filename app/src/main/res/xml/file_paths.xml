@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Staged APKs (ModuleEngine.getBaseDir uses external files dir, falls back to internal) -->
+    <external-files-path name="tm_ext_cache" path="ToolsMaster/cache/modules/" />
+    <files-path name="tm_int_cache" path="ToolsMaster/cache/modules/" />
+</paths>

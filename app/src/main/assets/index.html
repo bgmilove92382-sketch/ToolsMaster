@@ -279,14 +279,12 @@ shizukuToggle.addEventListener('change',()=>{
  toast(enabled?'Preview switch ON. Shizuku still needs native integration.':'Preview switch OFF. Shizuku connection status is unchanged.');
 });
 document.getElementById('applyBgmi').addEventListener('click',()=>toast('BGMI Apply is a UI preview — no game files changed.'));
-document.getElementById('installModule').addEventListener('click',()=>{
- document.getElementById('moduleFile').click();
-});
+// Install button + native picker are handled in the bridge script below.
+// Browser-only preview fallback (no AndroidBridge): just show the chosen file name.
 document.getElementById('moduleFile').addEventListener('change',e=>{
  const file=e.target.files && e.target.files[0];
  if(!file) return;
  document.getElementById('selectedModule').textContent=file.name;
- toast('Module selected. Android installer integration is still required.');
 });
 </script>
 
@@ -493,6 +491,8 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
         e.stopImmediatePropagation();
         if (hasBridge() && typeof window.AndroidBridge.openModulePicker === "function") {
           window.AndroidBridge.openModulePicker();
+        } else if (hasBridge()) {
+          toast("Module picker is not available in this build.");
         } else if (fileInp) {
           fileInp.click();
         }
@@ -500,8 +500,8 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     }
 
     if (hasBridge()) {
-      window.AndroidBridge.refreshShizukuStatus();
-      window.AndroidBridge.refreshInstalledModules();
+      if (typeof window.AndroidBridge.refreshShizukuStatus === "function") window.AndroidBridge.refreshShizukuStatus();
+      if (typeof window.AndroidBridge.refreshInstalledModules === "function") window.AndroidBridge.refreshInstalledModules();
     }
   }
 

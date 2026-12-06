@@ -63,7 +63,11 @@ public class ModuleEngine {
     }
 
     public static File getBaseDir(Context ctx) {
-        File dir = new File(ctx.getFilesDir(), "ToolsMaster");
+        // Shizuku scripts run as the shell user, which cannot read /data/data/<pkg>/files.
+        // App-specific external storage is readable by both the app and the shell user.
+        File root = ctx.getExternalFilesDir(null);
+        if (root == null) root = ctx.getFilesDir();
+        File dir = new File(root, "ToolsMaster");
         new File(dir, "plugins/installed").mkdirs();
         new File(dir, "cache/modules").mkdirs();
         new File(dir, "backups").mkdirs();
@@ -191,7 +195,7 @@ public class ModuleEngine {
             while ((entry = zis.getNextEntry()) != null) {
                 entryCount++;
                 String ename = entry.getName();
-                if (ename.contains("..") || ename.startsWith("/")) {
+                if (isUnsafeZipPath(ename)) {
                     res.packageType = "INVALID";
                     res.errorReason = "Security error: ZIP path traversal detected (" + ename + ").";
                     return res;
@@ -334,7 +338,7 @@ public class ModuleEngine {
                     ZipEntry ze;
                     while ((ze = zis.getNextEntry()) != null) {
                         String name = ze.getName().replace("\\", "/");
-                        if (name.contains("..") || name.startsWith("/")) {
+                        if (isUnsafeZipPath(name)) {
                             throw new Exception("Blocked unsafe ZIP path: " + name);
                         }
                         File outFile = new File(tempExtract, name);
@@ -450,7 +454,7 @@ public class ModuleEngine {
     }
 
     public static String runAction(Context ctx, String moduleId) throws Exception {
-        File modDir = new File(getBaseDir(ctx), "plugins/installed/" + moduleId);
+        File modDir = new File(getBaseDir(ctx), "plugins/installed/" + safeId(moduleId));
         File action = new File(modDir, "action.sh");
         if (!action.exists()) throw new Exception("This module has no action.sh script.");
         String out = executePluginScript(ctx, modDir, action);
@@ -459,7 +463,7 @@ public class ModuleEngine {
     }
 
     public static String toggleModule(Context ctx, String moduleId, boolean enable) throws Exception {
-        File modDir = new File(getBaseDir(ctx), "plugins/installed/" + moduleId);
+        File modDir = new File(getBaseDir(ctx), "plugins/installed/" + safeId(moduleId));
         File stateFile = new File(modDir, ".tm_state.json");
         if (!stateFile.exists()) throw new Exception("Module metadata missing.");
         JSONObject st = new JSONObject(readUtf8(stateFile));
@@ -475,7 +479,7 @@ public class ModuleEngine {
     }
 
     public static String uninstallModule(Context ctx, String moduleId) throws Exception {
-        File modDir = new File(getBaseDir(ctx), "plugins/installed/" + moduleId);
+        File modDir = new File(getBaseDir(ctx), "plugins/installed/" + safeId(moduleId));
         if (!modDir.exists()) throw new Exception("Module directory not found.");
         StringBuilder out = new StringBuilder();
         File uninst = new File(modDir, "uninstall.sh");
@@ -523,7 +527,7 @@ public class ModuleEngine {
     }
 
     public static String readModuleLogs(Context ctx, String moduleId) {
-        File f = new File(getBaseDir(ctx), "logs/installation/" + moduleId + ".log");
+        File f = new File(getBaseDir(ctx), "logs/installation/" + safeId(moduleId) + ".log");
         if (!f.exists()) return "No logs recorded yet for " + moduleId;
         try {
             return readUtf8(f);
@@ -534,12 +538,30 @@ public class ModuleEngine {
 
     private static void writeInstallLog(Context ctx, String moduleId, String text) {
         try {
-            File f = new File(getBaseDir(ctx), "logs/installation/" + moduleId + ".log");
+            File f = new File(getBaseDir(ctx), "logs/installation/" + safeId(moduleId) + ".log");
             try (FileOutputStream fos = new FileOutputStream(f, true)) {
                 fos.write(text.getBytes(StandardCharsets.UTF_8));
             }
         } catch (Exception ignored) {
         }
+    }
+
+    /** Rejects ids coming from JavaScript that could escape the plugins directory. */
+    private static String safeId(String id) {
+        if (id == null || !id.matches("[a-zA-Z0-9._-]+") || id.equals(".") || id.equals("..")) {
+            throw new IllegalArgumentException("Invalid module id");
+        }
+        return id;
+    }
+
+    /** True only for real traversal segments ("..") or absolute paths, not names like "a..b". */
+    private static boolean isUnsafeZipPath(String name) {
+        String n = name.replace("\\", "/");
+        if (n.startsWith("/")) return true;
+        for (String seg : n.split("/")) {
+            if (seg.equals("..")) return true;
+        }
+        return false;
     }
 
     public static boolean isShizukuReady() {
@@ -649,7 +671,7 @@ public class ModuleEngine {
     }
 
     public static File getModuleWebrootIndex(Context ctx, String moduleId) {
-        File f = new File(getBaseDir(ctx), "plugins/installed/" + moduleId + "/webroot/index.html");
+        File f = new File(getBaseDir(ctx), "plugins/installed/" + safeId(moduleId) + "/webroot/index.html");
         return f.exists() ? f : null;
     }
 
