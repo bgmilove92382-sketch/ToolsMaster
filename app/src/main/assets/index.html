@@ -138,7 +138,24 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
 @media(min-width:520px){body{padding:18px 0}.app{border-radius:28px;overflow:hidden;box-shadow:0 18px 55px #28466e18;min-height:calc(100vh - 36px)}.nav{top:18px}}
 </style>
 
-<style id="tmRightCardPlusStyle">
+
+
+
+
+
+
+<style id="tmFinalPlusStyle">
+  /* Slightly enlarge the bottom '+' button before module installation */
+  #page-modules #tmSmallPlusBtn,
+  #page-modules .tm-small-plus-trigger {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    font-size: 22px !important;
+    border-radius: 11px !important;
+  }
+
+  /* Installed module card styling with subtle background photo & NO '+' button inside */
   #page-modules .tm-mod-card {
     position: relative;
     overflow: hidden;
@@ -194,22 +211,6 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
     font-size: 11px;
     color: #67778f;
   }
-  #page-modules .tm-card-plus-btn {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    border-radius: 9px;
-    border: 1px solid #cfe0ff;
-    background: #eef4ff;
-    color: #2563eb;
-    font-size: 18px;
-    font-weight: 600;
-    line-height: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-  }
   #page-modules .tm-mod-actions {
     display: flex;
     flex-wrap: wrap;
@@ -220,45 +221,6 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
     padding: 6px 10px;
     font-size: 11px;
     border-radius: 8px;
-  }
-</style>
-
-
-<style id="tmCompactBeforeInstallStyle">
-  /* Hide the large "Install Module" card & big blue Install button */
-  #page-modules #installModule,
-  #page-modules #moduleFile,
-  #page-modules #selectedModule {
-    display: none !important;
-  }
-  #page-modules .card:has(#installModule),
-  #page-modules .upload-box:has(#installModule) {
-    display: none !important;
-  }
-
-  /* Small '+' button placed below in the lower/right area before module list */
-  #page-modules .tm-bottom-plus-wrap {
-    display: flex;
-    justify-content: flex-end;
-    align-items: center;
-    margin-top: 8px;
-    margin-bottom: 6px;
-  }
-  #page-modules .tm-small-plus-trigger {
-    width: 34px;
-    height: 34px;
-    min-width: 34px;
-    border-radius: 10px;
-    border: 1px solid #cfe0ff;
-    background: #eef4ff;
-    color: #2563eb;
-    font-size: 20px;
-    font-weight: 600;
-    line-height: 1;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
   }
 </style>
 
@@ -639,87 +601,19 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 </script>
 
 
-<script id="tmRightCardPlusScript">
+
+
+
+
+
+
+<script id="tmFinalPlusScript">
 (function(){
   const hasBridge = () => typeof window.AndroidBridge !== "undefined";
 
   function esc(s){
     return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
   }
-
-  window.tmPickFromCardPlus = function(ev){
-    if (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-    }
-    if (hasBridge() && typeof window.AndroidBridge.openModulePicker === "function") {
-      window.AndroidBridge.openModulePicker();
-    } else {
-      const inp = document.getElementById("moduleFile");
-      if (inp) inp.click();
-    }
-  };
-
-  window.renderInstalledModules = function(jsonStr){
-    let list = [];
-    try { list = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr; } catch(e) {}
-    const host = document.getElementById("installedModulesHost") || document.getElementById("axModulesList");
-    if (!host) return;
-    if (!Array.isArray(list) || list.length === 0) {
-      host.innerHTML = "";
-      return;
-    }
-    host.innerHTML = list.map(m => {
-      const bgStyle = m.bannerUrl ? `style="background-image:url('${esc(m.bannerUrl)}?t=${Date.now()}')"` : "";
-      return `
-      <div class="tm-mod-card">
-        <div class="tm-mod-bg" ${bgStyle}></div>
-        <div class="tm-mod-body">
-          <div class="tm-mod-row">
-            <div class="tm-mod-title">${esc(m.name)}<span class="tm-mod-ver">${esc(m.version || "")}</span></div>
-            <button type="button" class="tm-card-plus-btn" title="Select ZIP" onclick="window.tmPickFromCardPlus(event)">+</button>
-          </div>
-          ${m.description ? `<div class="tm-mod-desc">${esc(m.description)}</div>` : ""}
-          <div class="tm-mod-meta-row">
-            <span class="tag ${m.enabled ? 'ready' : ''}">${m.enabled ? 'ENABLED' : 'DISABLED'}</span>
-            <span class="tm-mod-author">By ${esc(m.author || "Unknown")}</span>
-          </div>
-          <div class="tm-mod-actions">
-            <button class="btn soft" onclick="window.tmToggleModule('${esc(m.id)}', ${!m.enabled})">${m.enabled ? 'Disable' : 'Enable'}</button>
-            ${m.hasAction ? `<button class="btn soft" onclick="window.tmRunModule('${esc(m.id)}')">Action</button>` : ""}
-            ${m.hasWebroot ? `<button class="btn primary" onclick="window.tmOpenWebroot('${esc(m.id)}')">WebUI</button>` : ""}
-            <button class="btn ghost" onclick="window.tmModuleLogs('${esc(m.id)}')">Logs</button>
-            <button class="btn ghost" style="color:#d65363" onclick="window.tmUninstallModule('${esc(m.id)}')">Uninstall</button>
-          </div>
-        </div>
-      </div>`;
-    }).join("");
-  };
-
-  function initCardPlus(){
-    const modPage = document.getElementById("page-modules");
-    if (modPage && !document.getElementById("installedModulesHost")) {
-      const div = document.createElement("div");
-      div.id = "installedModulesHost";
-      modPage.appendChild(div);
-    }
-    if (hasBridge() && typeof window.AndroidBridge.refreshInstalledModules === "function") {
-      window.AndroidBridge.refreshInstalledModules();
-    }
-  }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initCardPlus);
-  } else {
-    initCardPlus();
-  }
-})();
-</script>
-
-
-<script id="tmCompactBeforeInstallScript">
-(function(){
-  const hasBridge = () => typeof window.AndroidBridge !== "undefined";
 
   function openPicker(ev){
     if (ev) {
@@ -734,26 +628,11 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     }
   }
 
-  function hideBigInstallCardFallback(){
-    const btn = document.getElementById("installModule");
-    if (btn) {
-      let cur = btn.parentElement;
-      while (cur && cur.id !== "page-modules") {
-        if (cur.classList && (cur.classList.contains("card") || cur.classList.contains("upload-box"))) {
-          cur.style.setProperty("display", "none", "important");
-          break;
-        }
-        cur = cur.parentElement;
-      }
-    }
-  }
-
-  function placeSmallPlusBelow(){
+  function ensureBottomPlus(){
     const modPage = document.getElementById("page-modules");
     if (!modPage) return;
-    hideBigInstallCardFallback();
 
-    let host = document.getElementById("installedModulesHost") || document.getElementById("axModulesList");
+    let host = document.getElementById("installedModulesHost");
     if (!host) {
       host = document.createElement("div");
       host.id = "installedModulesHost";
@@ -763,32 +642,78 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     if (!document.getElementById("tmSmallPlusWrap")) {
       const wrap = document.createElement("div");
       wrap.id = "tmSmallPlusWrap";
-      wrap.className = "tm-bottom-plus-wrap";
+      wrap.style.cssText = "display:flex;justify-content:flex-end;align-items:center;margin-top:8px;margin-bottom:6px;";
 
-      const plusBtn = document.createElement("button");
-      plusBtn.type = "button";
-      plusBtn.id = "tmSmallPlusBtn";
-      plusBtn.className = "tm-small-plus-trigger";
-      plusBtn.title = "Install Module";
-      plusBtn.textContent = "+";
-      plusBtn.addEventListener("click", openPicker);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "tmSmallPlusBtn";
+      btn.className = "tm-small-plus-trigger";
+      btn.title = "Install Module";
+      btn.textContent = "+";
+      btn.addEventListener("click", openPicker);
 
-      wrap.appendChild(plusBtn);
+      wrap.appendChild(btn);
       modPage.insertBefore(wrap, host);
+    } else {
+      const existingBtn = document.getElementById("tmSmallPlusBtn");
+      if (existingBtn) {
+        existingBtn.removeEventListener("click", openPicker);
+        existingBtn.addEventListener("click", openPicker);
+      }
+    }
+
+    const legacyBtn = document.getElementById("installModule");
+    if (legacyBtn) {
+      legacyBtn.onclick = openPicker;
     }
   }
 
-  function run(){
-    placeSmallPlusBelow();
+  window.renderInstalledModules = function(jsonStr){
+    let list = [];
+    try { list = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr; } catch(e) {}
+    const host = document.getElementById("installedModulesHost");
+    if (!host) return;
+    if (!Array.isArray(list) || list.length === 0) {
+      host.innerHTML = "";
+      return;
+    }
+    host.innerHTML = list.map(m => {
+      const bgStyle = m.bannerUrl ? `style="background-image:url('${esc(m.bannerUrl)}?t=${Date.now()}')"` : "";
+      return `
+      <div class="tm-mod-card">
+        <div class="tm-mod-bg" ${bgStyle}></div>
+        <div class="tm-mod-body">
+          <div class="tm-mod-row">
+            <div class="tm-mod-title">${esc(m.name)}<span class="tm-mod-ver">${esc(m.version || "")}</span></div>
+            <span class="tag ${m.enabled ? 'ready' : ''}">${m.enabled ? 'ENABLED' : 'DISABLED'}</span>
+          </div>
+          ${m.description ? `<div class="tm-mod-desc">${esc(m.description)}</div>` : ""}
+          <div class="tm-mod-meta-row">
+            <span class="tm-mod-author">By ${esc(m.author || "Unknown")}</span>
+          </div>
+          <div class="tm-mod-actions">
+            <button class="btn soft" onclick="window.tmToggleModule('${esc(m.id)}', ${!m.enabled})">${m.enabled ? 'Disable' : 'Enable'}</button>
+            ${m.hasAction ? `<button class="btn soft" onclick="window.tmRunModule('${esc(m.id)}')">Action</button>` : ""}
+            ${m.hasWebroot ? `<button class="btn primary" onclick="window.tmOpenWebroot('${esc(m.id)}')">WebUI</button>` : ""}
+            <button class="btn ghost" onclick="window.tmModuleLogs('${esc(m.id)}')">Logs</button>
+            <button class="btn ghost" style="color:#d65363" onclick="window.tmUninstallModule('${esc(m.id)}')">Uninstall</button>
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+  };
+
+  function boot(){
+    ensureBottomPlus();
     if (hasBridge() && typeof window.AndroidBridge.refreshInstalledModules === "function") {
       window.AndroidBridge.refreshInstalledModules();
     }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", run);
+    document.addEventListener("DOMContentLoaded", boot);
   } else {
-    run();
+    boot();
   }
 })();
 </script>
