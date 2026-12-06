@@ -478,48 +478,6 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
 
  <div id="installedModulesHost"></div>
 
- <!-- Floating Action Buttons (Flame Commit Uninstall + Plus Install) -->
- <div style="position:fixed;right:18px;bottom:76px;display:flex;flex-direction:column;align-items:center;gap:12px;z-index:45;">
-  <button type="button" id="btnApplyPendingUninstall" onclick="window.tmCommitPendingUninstalls()" title="Apply Pending Uninstall" style="display:none;width:44px;height:44px;border-radius:14px;border:none;background:#fee2e2;color:#dc2626;font-size:19px;font-weight:800;box-shadow:0 8px 20px rgba(220,38,38,0.28);cursor:pointer;align-items:center;justify-content:center;">🔥</button>
-  <button type="button" id="installModule" title="Install Module" style="width:56px;height:56px;border-radius:18px;border:none;background:#4f46e5;color:#fff;font-size:26px;font-weight:700;box-shadow:0 10px 24px rgba(79,70,229,0.38);cursor:pointer;display:flex;align-items:center;justify-content:center;">＋</button>
- </div>
-
- <!-- AxManager Bottom Sheet: Install Plugin? -->
- <div id="axInstallSheet" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:9998;align-items:flex-end;justify-content:center;">
-  <div style="width:100%;max-width:520px;background:#ffffff;border-radius:24px 24px 0 0;padding:14px 20px 24px 20px;box-shadow:0 -12px 35px rgba(0,0,0,0.22);">
-   <div style="width:38px;height:4px;border-radius:99px;background:#cbd5e1;margin:0 auto 14px auto;"></div>
-   <div style="font-size:19px;font-weight:800;color:#0f172a;text-align:center;">Install Plugin?</div>
-   <div id="axSheetSub" style="font-size:12.5px;color:#64748b;text-align:center;margin-top:4px;">Package ready to install</div>
-   <div style="margin-top:16px;padding:12px 14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
-    <div>
-     <div style="font-size:13.5px;font-weight:700;color:#0f172a;">Auto enabled after install</div>
-     <div style="font-size:11px;color:#64748b;">Run customize.sh &amp; service.sh hooks</div>
-    </div>
-    <input id="axAutoEnableSwitch" class="switch" type="checkbox" checked>
-   </div>
-   <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-    <button type="button" onclick="window.tmCancelInstallSheet()" style="padding:12px;border-radius:14px;border:none;background:#f1f5f9;color:#334155;font-size:13.5px;font-weight:700;cursor:pointer;">Cancel</button>
-    <button type="button" onclick="window.tmConfirmInstallSheet()" style="padding:12px;border-radius:14px;border:none;background:#4f46e5;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">Install</button>
-   </div>
-  </div>
- </div>
-
- <!-- AxManager Full-Screen Line-Numbered Live Terminal -->
- <div id="axTerminalModal" style="display:none;position:fixed;inset:0;background:#f8fafc;z-index:9999;flex-direction:column;">
-  <div style="padding:14px 16px;background:#ffffff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:12px;">
-   <button type="button" onclick="window.tmTermClose()" style="border:none;background:transparent;font-size:20px;color:#0f172a;cursor:pointer;padding:2px 6px;">←</button>
-   <div style="flex:1;min-width:0;">
-    <div id="axTermTitle" style="font-size:15px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Installing Module</div>
-    <div id="axTermSub" style="font-size:11.5px;color:#4f46e5;font-weight:600;">Running...</div>
-   </div>
-   <span id="axTermBadge" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:999px;background:#eef2ff;color:#4f46e5;">RUNNING</span>
-  </div>
-  <div id="axTermBody" style="flex:1;overflow:auto;padding:12px 14px;font-family:monospace;font-size:11px;line-height:1.45;color:#0f172a;background:#f8fafc;"></div>
-  <div style="padding:12px 16px;background:#ffffff;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:1fr 1.3fr;gap:10px;">
-   <button type="button" onclick="window.tmTermCopy()" style="padding:11px;border-radius:14px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:13px;font-weight:700;cursor:pointer;">📋 Copy log</button>
-   <button type="button" id="axTermCloseBtn" onclick="window.tmTermClose()" style="padding:11px;border-radius:14px;border:none;background:#4f46e5;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">✕ Close</button>
-  </div>
- </div>
 </section>
 
 <section class="page" id="page-settings">
@@ -545,6 +503,17 @@ const pages=[...document.querySelectorAll('.page')];
 function switchTab(id){
  navButtons.forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
  pages.forEach(p=>p.classList.toggle('active',p.id==='page-'+id));
+ const fab=document.getElementById('modulesFabWrap');
+ if(fab){
+   if(id==='modules'){
+     fab.style.pointerEvents='auto';
+     requestAnimationFrame(()=>{ fab.style.opacity='1'; fab.style.transform='translateX(0)'; });
+   } else {
+     fab.style.pointerEvents='none';
+     fab.style.opacity='0';
+     fab.style.transform='translateX(88px)';
+   }
+ }
  window.scrollTo({top:0,behavior:'smooth'});
 }
 navButtons.forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
@@ -707,6 +676,7 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     const body = document.getElementById("axTermBody");
     if (!body) return;
     window._termLines.push(String(line));
+    line = String(line || "").replace(/\x1b\[[0-9;]*[a-zA-Z]/g, "").replace(/\[\d+(?:;\d+)*m/g, "");
     const idx = window._termLines.length;
     const row = document.createElement("div");
     row.style.cssText = "display:flex;gap:10px;padding:1px 0;";
@@ -1568,6 +1538,50 @@ setTimeout(function() {
 }, 400);
 
 </script>
+
+
+ <!-- Floating Action Buttons (Flame Commit Uninstall + Plus Install) -->
+ <div id="modulesFabWrap" style="position:fixed;right:18px;bottom:76px;display:flex;flex-direction:column;align-items:center;gap:12px;z-index:45;opacity:0;pointer-events:none;transform:translateX(88px);transition:transform 0.34s cubic-bezier(0.22,1,0.36,1),opacity 0.24s ease;">
+  <button type="button" id="btnApplyPendingUninstall" onclick="window.tmCommitPendingUninstalls()" title="Apply Pending Uninstall" style="display:none;width:44px;height:44px;border-radius:14px;border:none;background:#fee2e2;color:#dc2626;font-size:19px;font-weight:800;box-shadow:0 8px 20px rgba(220,38,38,0.28);cursor:pointer;align-items:center;justify-content:center;">🔥</button>
+  <button type="button" id="installModule" title="Install Module" style="width:56px;height:56px;border-radius:18px;border:none;background:#4f46e5;color:#fff;font-size:26px;font-weight:700;box-shadow:0 10px 24px rgba(79,70,229,0.38);cursor:pointer;display:flex;align-items:center;justify-content:center;">＋</button>
+ </div>
+
+ <!-- AxManager Bottom Sheet: Install Plugin? -->
+ <div id="axInstallSheet" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:9998;align-items:flex-end;justify-content:center;">
+  <div style="width:100%;max-width:520px;background:#ffffff;border-radius:24px 24px 0 0;padding:14px 20px 24px 20px;box-shadow:0 -12px 35px rgba(0,0,0,0.22);">
+   <div style="width:38px;height:4px;border-radius:99px;background:#cbd5e1;margin:0 auto 14px auto;"></div>
+   <div style="font-size:19px;font-weight:800;color:#0f172a;text-align:center;">Install Plugin?</div>
+   <div id="axSheetSub" style="font-size:12.5px;color:#64748b;text-align:center;margin-top:4px;">Package ready to install</div>
+   <div style="margin-top:16px;padding:12px 14px;border-radius:14px;background:#f8fafc;border:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+    <div>
+     <div style="font-size:13.5px;font-weight:700;color:#0f172a;">Auto enabled after install</div>
+     <div style="font-size:11px;color:#64748b;">Run customize.sh &amp; service.sh hooks</div>
+    </div>
+    <input id="axAutoEnableSwitch" class="switch" type="checkbox" checked>
+   </div>
+   <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+    <button type="button" onclick="window.tmCancelInstallSheet()" style="padding:12px;border-radius:14px;border:none;background:#f1f5f9;color:#334155;font-size:13.5px;font-weight:700;cursor:pointer;">Cancel</button>
+    <button type="button" onclick="window.tmConfirmInstallSheet()" style="padding:12px;border-radius:14px;border:none;background:#4f46e5;color:#fff;font-size:13.5px;font-weight:700;cursor:pointer;">Install</button>
+   </div>
+  </div>
+ </div>
+
+ <!-- AxManager Full-Screen Line-Numbered Live Terminal -->
+ <div id="axTerminalModal" style="display:none;position:fixed;inset:0;background:#f8fafc;z-index:9999;flex-direction:column;">
+  <div style="padding:14px 16px;background:#ffffff;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;gap:12px;">
+   <button type="button" onclick="window.tmTermClose()" style="border:none;background:transparent;font-size:20px;color:#0f172a;cursor:pointer;padding:2px 6px;">←</button>
+   <div style="flex:1;min-width:0;">
+    <div id="axTermTitle" style="font-size:15px;font-weight:800;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Installing Module</div>
+    <div id="axTermSub" style="font-size:11.5px;color:#4f46e5;font-weight:600;">Running...</div>
+   </div>
+   <span id="axTermBadge" style="font-size:10px;font-weight:800;padding:4px 9px;border-radius:999px;background:#eef2ff;color:#4f46e5;">RUNNING</span>
+  </div>
+  <div id="axTermBody" style="flex:1;overflow:auto;padding:12px 14px;font-family:monospace;font-size:11px;line-height:1.45;color:#0f172a;background:#f8fafc;"></div>
+  <div style="padding:12px 16px;background:#ffffff;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:1fr 1.3fr;gap:10px;">
+   <button type="button" onclick="window.tmTermCopy()" style="padding:11px;border-radius:14px;border:1px solid #cbd5e1;background:#ffffff;color:#0f172a;font-size:13px;font-weight:700;cursor:pointer;">📋 Copy log</button>
+   <button type="button" id="axTermCloseBtn" onclick="window.tmTermClose()" style="padding:11px;border-radius:14px;border:none;background:#4f46e5;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">✕ Close</button>
+  </div>
+ </div>
 
 </body>
 </html>
