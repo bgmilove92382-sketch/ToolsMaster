@@ -446,15 +446,19 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void runInstalledModule(final String id) {
+            final String safeTitle = id.replace("'", "");
             runOnUiThread(() -> {
                 pushModuleStatus("Running action…", id);
-                runJs("window.tmTermOpen && window.tmTermOpen('Action · " + id.replace("'", "") + "');");
+                runJs("window.tmTermOpen && window.tmTermOpen('Action · " + safeTitle + "');");
             });
             worker.execute(() -> {
                 try {
-                    final String out = ModuleEngine.runActionStream(MainActivity.this, id, line -> {
-                        final String escLine = line.replace("\", "\\").replace("'", "\'").replace("
-", " ").replace("", "");
+                    ModuleEngine.runActionStream(MainActivity.this, id, line -> {
+                        final String escLine = line
+                                .replace("\\", "\\\\")
+                                .replace("'", "\\'")
+                                .replace("\n", " ")
+                                .replace("\r", "");
                         runOnUiThread(() -> runJs("window.tmTermAppend && window.tmTermAppend('" + escLine + "');"));
                     });
                     runOnUiThread(() -> {
@@ -462,8 +466,10 @@ public class MainActivity extends AppCompatActivity {
                         runJs("window.tmTermDone && window.tmTermDone(true);");
                     });
                 } catch (Throwable t) {
-                    final String msg = String.valueOf(t.getMessage()).replace("\", "\\").replace("'", "\'").replace("
-", " ");
+                    final String msg = String.valueOf(t.getMessage())
+                            .replace("\\", "\\\\")
+                            .replace("'", "\\'")
+                            .replace("\n", " ");
                     runOnUiThread(() -> {
                         pushModuleStatus("Action failed", msg);
                         runJs("window.tmTermAppend && window.tmTermAppend('ERROR: " + msg + "'); window.tmTermDone && window.tmTermDone(false);");

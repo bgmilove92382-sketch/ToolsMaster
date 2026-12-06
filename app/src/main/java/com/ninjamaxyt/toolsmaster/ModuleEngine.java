@@ -200,7 +200,7 @@ public class ModuleEngine {
                     res.errorReason = "Security error: ZIP path traversal detected (" + ename + ").";
                     return res;
                 }
-                String norm = ename.replace("\\", "/");
+                String norm = ename.replace("\", "/");
                 if (norm.equals("META-INF/com/google/android/update-binary")) hasUpdateBinary = true;
                 if (norm.equals("META-INF/com/google/android/updater-script")) hasUpdaterScript = true;
                 if (norm.contains("kernelsu") || norm.contains("apatch") || norm.equals("boot-completed.sh")) {
@@ -337,7 +337,7 @@ public class ModuleEngine {
                 try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(new FileInputStream(info.stagedZip)))) {
                     ZipEntry ze;
                     while ((ze = zis.getNextEntry()) != null) {
-                        String name = ze.getName().replace("\\", "/");
+                        String name = ze.getName().replace("\", "/");
                         if (isUnsafeZipPath(name)) {
                             throw new Exception("Blocked unsafe ZIP path: " + name);
                         }
@@ -620,7 +620,7 @@ public class ModuleEngine {
 
     /** True only for real traversal segments ("..") or absolute paths, not names like "a..b". */
     private static boolean isUnsafeZipPath(String name) {
-        String n = name.replace("\\", "/");
+        String n = name.replace("\", "/");
         if (n.startsWith("/")) return true;
         for (String seg : n.split("/")) {
             if (seg.equals("..")) return true;
@@ -673,7 +673,7 @@ public class ModuleEngine {
     private static Map<String, String> parseProp(String content) {
         Map<String, String> map = new LinkedHashMap<>();
         if (content == null) return map;
-        for (String line : content.split("\\r?\\n")) {
+        for (String line : content.split("\\r?\n")) {
             String t = line.trim();
             if (t.isEmpty() || t.startsWith("#") || !t.contains("=")) continue;
             int eq = t.indexOf('=');
