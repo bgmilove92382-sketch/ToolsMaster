@@ -402,12 +402,15 @@ public class ConfigEngine {
             if (safePkg.isEmpty()) continue;
             if ("unrestricted".equals(mode)) {
                 sb.append("cmd appops set ").append(safePkg).append(" RUN_ANY_IN_BACKGROUND allow 2>/dev/null || true; ");
+                sb.append("am set-standby-bucket ").append(safePkg).append(" active 2>/dev/null || true; ");
                 sb.append("dumpsys deviceidle whitelist +").append(safePkg).append(" >/dev/null 2>&1 || true; ");
             } else if ("restricted".equals(mode)) {
                 sb.append("cmd appops set ").append(safePkg).append(" RUN_ANY_IN_BACKGROUND ignore 2>/dev/null || true; ");
+                sb.append("am set-standby-bucket ").append(safePkg).append(" restricted 2>/dev/null || true; ");
                 sb.append("dumpsys deviceidle whitelist -").append(safePkg).append(" >/dev/null 2>&1 || true; ");
             } else {
                 sb.append("cmd appops set ").append(safePkg).append(" RUN_ANY_IN_BACKGROUND default 2>/dev/null || true; ");
+                sb.append("am set-standby-bucket ").append(safePkg).append(" working_set 2>/dev/null || true; ");
                 sb.append("dumpsys deviceidle whitelist -").append(safePkg).append(" >/dev/null 2>&1 || true; ");
             }
             count++;
@@ -416,6 +419,79 @@ public class ConfigEngine {
             runShizukuShell(sb.toString());
         }
         return count;
+    }
+
+    public static String applyTuningProfile(String profile) throws Exception {
+        if ("gaming".equals(profile)) {
+            String cmd = "settings put secure long_press_timeout 250; "
+                    + "settings put secure multi_press_timeout 250; "
+                    + "settings put global window_animation_scale 0.5; "
+                    + "settings put global transition_animation_scale 0.5; "
+                    + "settings put global animator_duration_scale 0.5; "
+                    + "settings put global disable_window_blurs 1 2>/dev/null || true; "
+                    + "settings put global low_power 0; "
+                    + "cmd power set-adaptive-power-saver-enabled false 2>/dev/null || true; "
+                    + "sm fstrim 2>/dev/null || true; ";
+            runShizukuShell(cmd);
+            return "Gaming Profile Applied: 250ms Touch + 0.5x UI + Blur Off + Adaptive Saver Off + fstrim";
+        } else if ("smooth".equals(profile)) {
+            String cmd = "settings put secure long_press_timeout 250; "
+                    + "settings put secure multi_press_timeout 250; "
+                    + "settings put global window_animation_scale 0.5; "
+                    + "settings put global transition_animation_scale 0.5; "
+                    + "settings put global animator_duration_scale 0.5; "
+                    + "settings put global disable_window_blurs 1 2>/dev/null || true; ";
+            runShizukuShell(cmd);
+            return "Smooth Profile Applied: 0.5x Animations + 250ms Touch + Blur Off";
+        } else {
+            String cmd = "settings put secure long_press_timeout 400; "
+                    + "settings put secure multi_press_timeout 300; "
+                    + "settings put global window_animation_scale 1.0; "
+                    + "settings put global transition_animation_scale 1.0; "
+                    + "settings put global animator_duration_scale 1.0; "
+                    + "settings put global disable_window_blurs 0 2>/dev/null || true; "
+                    + "cmd power set-adaptive-power-saver-enabled true 2>/dev/null || true; ";
+            runShizukuShell(cmd);
+            return "Reverted All System Tweaks to Default";
+        }
+    }
+
+    public static String applyResolutionPreset(String preset, int nativeW, int nativeH, int nativeDpi) throws Exception {
+        if ("native".equals(preset)) {
+            runShizukuShell("wm size reset; wm density reset;");
+            return "wm size reset && wm density reset -> Native Restored";
+        }
+        int w = nativeW > 0 ? nativeW : 1080;
+        int h = nativeH > 0 ? nativeH : 2400;
+        int dpi = nativeDpi > 0 ? nativeDpi : 440;
+        int targetW = w;
+        int targetH = h;
+        int targetDpi = dpi;
+        if ("85".equals(preset)) {
+            targetW = Math.round((w * 0.85f) / 2f) * 2;
+            targetH = Math.round((h * 0.85f) / 2f) * 2;
+            targetDpi = Math.round(dpi * 0.85f);
+        } else if ("75".equals(preset)) {
+            targetW = Math.round((w * 0.75f) / 2f) * 2;
+            targetH = Math.round((h * 0.75f) / 2f) * 2;
+            targetDpi = Math.round(dpi * 0.75f);
+        } else if ("ipad".equals(preset)) {
+            targetW = 1440;
+            targetH = h;
+            targetDpi = Math.round(dpi * 1.15f);
+        }
+        String cmd = "wm size " + targetW + "x" + targetH + "; wm density " + targetDpi + ";";
+        runShizukuShell(cmd);
+        return cmd;
+    }
+
+    public static String compileGameShaders(String pkg) throws Exception {
+        String safePkg = pkg.trim().replaceAll("[^a-zA-Z0-9._]", "");
+        String cmd = "cmd game mode performance " + safePkg + " 2>/dev/null || true; "
+                + "cmd game set --mode 2 " + safePkg + " 2>/dev/null || true; "
+                + "cmd package compile -m speed-profile -f " + safePkg + ";";
+        runShizukuShell(cmd);
+        return "cmd game mode performance + dexopt speed-profile completed for " + safePkg;
     }
 
     private static void runShizukuShell(String command) throws Exception {

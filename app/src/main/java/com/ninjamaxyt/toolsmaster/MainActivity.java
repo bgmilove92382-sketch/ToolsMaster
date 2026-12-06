@@ -534,6 +534,76 @@ public class MainActivity extends AppCompatActivity {
         }
 
                 @JavascriptInterface
+        public void applySystemProfile(final String profile) {
+            new Thread(() -> {
+                try {
+                    if (!isShizukuConnectedAndGranted()) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Enable Shizuku Service first", Toast.LENGTH_SHORT).show());
+                        return;
+                    }
+                    final String log = ConfigEngine.applyTuningProfile(profile);
+                    getSharedPreferences("tm_perf_prefs", MODE_PRIVATE).edit().putString("active_profile", profile).apply();
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this, "Profile applied: " + profile.toUpperCase(), Toast.LENGTH_SHORT).show();
+                        runJs("if(window.onTuningLog) window.onTuningLog(" + org.json.JSONObject.quote(log) + ", '" + profile + "');");
+                    });
+                } catch (Throwable t) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Error: " + t.getMessage(), Toast.LENGTH_SHORT).show());
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public String getSavedProfile() {
+            return getSharedPreferences("tm_perf_prefs", MODE_PRIVATE).getString("active_profile", "normal");
+        }
+
+        @JavascriptInterface
+        public void setDisplayScaling(final String preset) {
+            new Thread(() -> {
+                try {
+                    if (!isShizukuConnectedAndGranted()) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Enable Shizuku Service first", Toast.LENGTH_SHORT).show());
+                        return;
+                    }
+                    android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+                    getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+                    final String log = ConfigEngine.applyResolutionPreset(preset, dm.widthPixels, dm.heightPixels, dm.densityDpi);
+                    runOnUiThread(() -> {
+                        runJs("if(window.onDisplayScaled) window.onDisplayScaled('" + preset + "', " + org.json.JSONObject.quote(log) + ");");
+                    });
+                } catch (Throwable t) {
+                    runOnUiThread(() -> Toast.makeText(MainActivity.this, "Display error: " + t.getMessage(), Toast.LENGTH_SHORT).show());
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void runGameShaderCompile(final String pkg) {
+            new Thread(() -> {
+                try {
+                    if (!isShizukuConnectedAndGranted()) {
+                        runOnUiThread(() -> {
+                            Toast.makeText(MainActivity.this, "Enable Shizuku Service first", Toast.LENGTH_SHORT).show();
+                            runJs("if(window.onShaderCompiled) window.onShaderCompiled(false, 'Shizuku not connected');");
+                        });
+                        return;
+                    }
+                    final String log = ConfigEngine.compileGameShaders(pkg);
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this, "Game Shaders & Mode Optimized!", Toast.LENGTH_SHORT).show();
+                        runJs("if(window.onShaderCompiled) window.onShaderCompiled(true, " + org.json.JSONObject.quote(log) + ");");
+                    });
+                } catch (Throwable t) {
+                    runOnUiThread(() -> {
+                        Toast.makeText(MainActivity.this, "Compile error: " + t.getMessage(), Toast.LENGTH_SHORT).show();
+                        runJs("if(window.onShaderCompiled) window.onShaderCompiled(false, " + org.json.JSONObject.quote("Error: " + t.getMessage()) + ");");
+                    });
+                }
+            }).start();
+        }
+
+                @JavascriptInterface
         public String getInstalledAppsJson() {
             try {
                 PackageManager pm = getPackageManager();

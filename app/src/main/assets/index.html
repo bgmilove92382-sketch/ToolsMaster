@@ -397,7 +397,47 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
 </section>
 
 <section class="page" id="page-performance">
-  <div class="section-head"><div><h2>Performance</h2><p>Per-app battery &amp; background control</p></div><span class="tag" id="total-apps-tag">0 APPS</span></div>
+  <div class="section-head"><div><h2>Performance</h2><p>System tuning, display scaler &amp; app battery</p></div><span class="tag" id="total-apps-tag">50 APPS</span></div>
+
+  <div class="card">
+    <div class="card-title"><span class="ic"><svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>System &amp; Gaming Tuning</div>
+    <p class="note" style="margin-top:0;margin-bottom:10px;">Real Shizuku shell profiles, safe display scaler (with 10s auto-revert) &amp; ART dexopt shader compilation.</p>
+
+    <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">1. Performance Profile (Touch, UI &amp; Storage Trim)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:12px;">
+      <button type="button" id="prof-btn-gaming" onclick="selectTuningProfile('gaming')" style="padding:9px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">Gaming</button>
+      <button type="button" id="prof-btn-smooth" onclick="selectTuningProfile('smooth')" style="padding:9px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">Smooth UI</button>
+      <button type="button" id="prof-btn-normal" onclick="selectTuningProfile('normal')" style="padding:9px 6px;border-radius:10px;border:1px solid #2563eb;background:#2563eb;color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;">Normal (Revert)</button>
+    </div>
+
+    <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">2. Display Resolution &amp; DPI Scaler (10s Auto-Revert)</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:12px;">
+      <button type="button" onclick="triggerDisplayScale('native')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">100% Native (Reset)</button>
+      <button type="button" onclick="triggerDisplayScale('85')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">85% Gaming FPS</button>
+      <button type="button" onclick="triggerDisplayScale('75')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">75% Ultra FPS</button>
+      <button type="button" onclick="triggerDisplayScale('ipad')" style="padding:8px 6px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:11.5px;font-weight:700;cursor:pointer;">iPad View Ratio</button>
+    </div>
+
+    <div id="wm-confirm-box" style="display:none;padding:12px;border-radius:12px;background:#fef3c7;border:1px solid #f59e0b;margin-bottom:12px;">
+      <div style="font-size:12.5px;font-weight:700;color:#92400e;margin-bottom:6px;" id="wm-timer-text">Keep new resolution? Auto-resetting in 10s...</div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" onclick="keepDisplayResolution()" style="flex:1;padding:8px;border-radius:9px;border:none;background:#10b981;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Keep Changes</button>
+        <button type="button" onclick="revertDisplayResolution()" style="flex:1;padding:8px;border-radius:9px;border:none;background:#ef4444;color:#fff;font-size:12px;font-weight:700;cursor:pointer;">Revert Now</button>
+      </div>
+    </div>
+
+    <div style="font-size:12px;font-weight:700;color:#334155;margin-bottom:6px;">3. Game Shader &amp; Dexopt Compiler (ART)</div>
+    <div style="display:flex;gap:6px;margin-bottom:10px;">
+      <select id="shader-game-pkg" style="flex:1;padding:9px 10px;border-radius:10px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;font-size:12px;font-weight:600;outline:none;">
+        <option value="com.pubg.imobile">BGMI (com.pubg.imobile)</option>
+        <option value="com.krafton.bgmilite">BGMI Air (com.krafton.bgmilite)</option>
+        <option value="com.dts.freefiremax">Free Fire MAX (com.dts.freefiremax)</option>
+      </select>
+      <button type="button" id="btn-compile-game" onclick="startShaderCompile()" style="padding:9px 12px;border-radius:10px;border:none;background:#0f172a;color:#fff;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">Compile &amp; Lock</button>
+    </div>
+
+    <div id="perf-shell-log" style="padding:9px 11px;border-radius:10px;background:#0f172a;color:#38bdf8;font-family:monospace;font-size:11px;line-height:1.4;word-break:break-word;">$ ready · select a profile, display scale, or compile target</div>
+  </div>
 
   <div class="card">
     <div class="card-title"><span class="ic"><svg viewBox="0 0 24 24"><rect x="6" y="7" width="12" height="12" rx="2"/><path d="M10 4h4M12 10v6M9 13h6"/></svg></span>App Battery Controller</div>
