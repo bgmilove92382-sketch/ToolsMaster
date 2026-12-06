@@ -501,6 +501,48 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        @JavascriptInterface
+        public void clearAirZip() {
+            selectedAirZipUri = null;
+            new Thread(() -> {
+                try {
+                    String base = android.os.Environment.getExternalStorageDirectory().getAbsolutePath()
+                        + "/Android/data/" + BGMI_PKG + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/Paks";
+                    java.io.File paksDir = new java.io.File(base);
+                    if (paksDir.exists() && paksDir.isDirectory()) {
+                        java.io.File[] children = paksDir.listFiles();
+                        if (children != null) {
+                            for (java.io.File f : children) {
+                                String n = f.getName().toLowerCase();
+                                if (!n.equals("puffer_temp") && !n.equals("filelist.json") && !n.equals("version.ini")) {
+                                    deleteDirSafe(f);
+                                }
+                            }
+                        }
+                    }
+                    java.io.File puffer = new java.io.File(base, "puffer_temp");
+                    if (puffer.exists() && puffer.isDirectory()) {
+                        java.io.File[] pf = puffer.listFiles();
+                        if (pf != null) {
+                            for (java.io.File x : pf) deleteDirSafe(x);
+                        }
+                    }
+                    runOnUiThread(() -> Toast.makeText(
+                        MainActivity.this, "Potato Graphics removed from Paks", Toast.LENGTH_SHORT
+                    ).show());
+                } catch (Throwable ignored) {}
+            }).start();
+        }
+
+        private void deleteDirSafe(java.io.File f) {
+            if (f == null || !f.exists()) return;
+            if (f.isDirectory()) {
+                java.io.File[] list = f.listFiles();
+                if (list != null) for (java.io.File c : list) deleteDirSafe(c);
+            }
+            try { f.delete(); } catch (Throwable ignored) {}
+        }
+
         public void pickAirZipFile() {
             runOnUiThread(() -> {
                 Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -538,7 +580,7 @@ public class MainActivity extends AppCompatActivity {
                     String aaLvl = o.optString("aaLevel", "Default");
                     int aaMode = aa ? (aaLvl.equals("4x") ? 2 : 1) : 0;
 
-                    boolean isAir = "Air Exclusive (Beta)".equals(quality);
+                    boolean isAir = (selectedAirZipUri != null);
                     if (isAir) {
                         ConfigEngine.deployAirExclusiveZip(MainActivity.this, BGMI_PKG, selectedAirZipUri, true);
                     }

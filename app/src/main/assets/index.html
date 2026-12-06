@@ -1088,8 +1088,8 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
         if (st.removeQueued) {
           saveAir({ fileName: "", removeQueued: false });
           updateAirLabel();
-          if (window.AndroidBridge && typeof window.AndroidBridge.removePotatoGraphics === "function") {
-            try { window.AndroidBridge.removePotatoGraphics(); } catch(e) {}
+          if (window.AndroidBridge && typeof window.AndroidBridge.clearAirZip === "function") {
+            try { window.AndroidBridge.clearAirZip(); } catch(e) {}
           }
         }
       }
