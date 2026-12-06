@@ -964,6 +964,8 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 
   function markBigInstallCard(){
     const btn = document.getElementById("installModule");
+    if (btn) btn.onclick = openPicker;
+    return;
     if (!btn) return;
     if (btn.textContent.trim() === "+") {
       btn.textContent = "Install";
@@ -981,6 +983,8 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
   }
 
   function ensureSidePlus(){
+    document.querySelectorAll(".tm-side-plus, .side-plus").forEach(el => el.remove());
+    return;
     const modPage = document.getElementById("page-modules");
     if (!modPage) return;
     markBigInstallCard();
