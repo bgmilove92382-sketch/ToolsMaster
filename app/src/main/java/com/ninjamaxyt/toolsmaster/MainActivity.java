@@ -7,6 +7,7 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import java.io.File;
 import android.os.Environment;
 import android.os.StatFs;
 import android.provider.OpenableColumns;

@@ -400,6 +400,7 @@ public class ModuleEngine {
             state.put("hasAction", new File(targetDir, "action.sh").exists());
             state.put("hasService", new File(targetDir, "service.sh").exists());
             state.put("hasUninstall", new File(targetDir, "uninstall.sh").exists());
+            state.put("hasWebroot", new File(targetDir, "webroot/index.html").exists());
             writeUtf8(new File(targetDir, ".tm_state.json"), state.toString(2));
 
             log.append("Extracted files to ").append(targetDir.getAbsolutePath()).append("\n");
@@ -646,4 +647,10 @@ public class ModuleEngine {
         }
         f.delete();
     }
+
+    public static File getModuleWebrootIndex(Context ctx, String moduleId) {
+        File f = new File(getBaseDir(ctx), "plugins/installed/" + moduleId + "/webroot/index.html");
+        return f.exists() ? f : null;
+    }
+
 }

@@ -294,6 +294,10 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
 (function(){
   const hasBridge = () => typeof window.AndroidBridge !== "undefined";
 
+  function esc(s){
+    return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+
   window.onNativeShizukuUpdate = function(isConnected, statusText, chipText, deviceInfoJson){
     const pill = document.querySelector(".shizuku-hero .status-pill");
     const chip = document.querySelector(".shizuku-hero .hero-chip");
@@ -302,13 +306,13 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     const hint = document.getElementById("shizukuToggleHint");
 
     if (pill) {
-      pill.innerHTML = `<span class="dot" style="background:${isConnected ? '#169b68' : '#e3a03c'}"></span> ${statusText}`;
+      pill.innerHTML = `<span class="dot" style="background:${isConnected ? '#169b68' : '#e3a03c'}"></span> ${esc(statusText)}`;
       pill.style.background = isConnected ? "#e8f8f1" : "#fff5e7";
       pill.style.color = isConnected ? "#169b68" : "#ad7628";
       pill.style.borderColor = isConnected ? "#b7ebd4" : "#f4dfbd";
     }
     if (chip) {
-      chip.innerHTML = `<span class="dot" style="background:${isConnected ? '#169b68' : '#f0ad46'}"></span> ${chipText}`;
+      chip.innerHTML = `<span class="dot" style="background:${isConnected ? '#169b68' : '#f0ad46'}"></span> ${esc(chipText)}`;
     }
     if (toggle) toggle.checked = !!isConnected;
     if (state) {
@@ -358,52 +362,154 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
     toast("Selected pack: " + fileName + " — Tap Apply Settings to Game");
   };
 
-  const tgl = document.getElementById("shizukuServiceToggle");
-  if (tgl) {
-    tgl.addEventListener("change", function(){
-      if (hasBridge()) {
-        if (this.checked) {
-          window.AndroidBridge.requestShizukuPermission();
-        } else {
-          window.AndroidBridge.refreshShizukuStatus();
+  window.renderInstalledModules = function(jsonStr){
+    let list = [];
+    try { list = typeof jsonStr === "string" ? JSON.parse(jsonStr) : jsonStr; } catch(e) {}
+    const host = document.getElementById("installedModulesHost");
+    if (!host) return;
+    if (!Array.isArray(list) || list.length === 0) {
+      host.innerHTML = "";
+      return;
+    }
+    host.innerHTML = list.map(m => `
+      <div class="card" style="margin-top:12px">
+        <div class="module">
+          <div class="module-icon">🧩</div>
+          <div class="module-main">
+            <div class="module-title">
+              <strong>${esc(m.name)}</strong>
+              <span class="version-small">${esc(m.version)}</span>
+            </div>
+            <p>${esc(m.description || ("ID: " + m.id + " · By " + (m.author || "Unknown")))}</p>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:9px">
+              <span class="tag ${m.enabled ? 'ready' : ''}">${m.enabled ? 'ENABLED' : 'DISABLED'}</span>
+              <span style="font-size:10px;color:#78869b">By ${esc(m.author || "Unknown")}</span>
+            </div>
+            <div class="module-actions" style="flex-wrap:wrap">
+              <button class="btn soft" onclick="window.tmToggleModule('${esc(m.id)}', ${!m.enabled})">${m.enabled ? 'Disable' : 'Enable'}</button>
+              ${m.hasAction ? `<button class="btn soft" onclick="window.tmRunModule('${esc(m.id)}')">Action</button>` : ''}
+              ${m.hasWebroot ? `<button class="btn primary" onclick="window.tmOpenWebroot('${esc(m.id)}')">WebUI</button>` : ''}
+              <button class="btn ghost" onclick="window.tmModuleLogs('${esc(m.id)}')">Logs</button>
+              <button class="btn ghost" style="color:#d65363" onclick="window.tmUninstallModule('${esc(m.id)}')">Uninstall</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  };
+
+  window.onModuleFilePicked = function(fileName){
+    const lbl = document.getElementById("selectedModule");
+    if (lbl) lbl.textContent = "Inspecting: " + fileName + "...";
+  };
+
+  window.onModuleInstallStatus = function(statusTitle, detailMsg, modulesJson){
+    const lbl = document.getElementById("selectedModule");
+    if (lbl) lbl.textContent = statusTitle + (detailMsg ? " — " + detailMsg : "");
+    toast(statusTitle);
+    if (modulesJson) window.renderInstalledModules(modulesJson);
+  };
+
+  window.tmToggleModule = function(id, enable){
+    if (hasBridge()) window.AndroidBridge.toggleInstalledModule(id, !!enable);
+  };
+  window.tmRunModule = function(id){
+    if (hasBridge()) window.AndroidBridge.runInstalledModule(id);
+  };
+  window.tmOpenWebroot = function(id){
+    if (hasBridge()) window.AndroidBridge.openModuleWebroot(id);
+  };
+  window.tmModuleLogs = function(id){
+    if (hasBridge()) window.AndroidBridge.showInstalledModuleLogs(id);
+  };
+  window.tmUninstallModule = function(id){
+    if (hasBridge()) window.AndroidBridge.uninstallInstalledModule(id);
+  };
+
+  function bindAll(){
+    const modPage = document.getElementById("page-modules");
+    if (modPage && !document.getElementById("installedModulesHost")) {
+      const div = document.createElement("div");
+      div.id = "installedModulesHost";
+      modPage.appendChild(div);
+    }
+
+    const tgl = document.getElementById("shizukuServiceToggle");
+    if (tgl && !tgl.dataset.tmBound) {
+      tgl.dataset.tmBound = "1";
+      tgl.addEventListener("change", function(){
+        if (hasBridge()) {
+          if (this.checked) window.AndroidBridge.requestShizukuPermission();
+          else window.AndroidBridge.refreshShizukuStatus();
         }
-      }
-    }, true);
-  }
+      }, true);
+    }
 
-  const qSel = document.getElementById("bgmiQuality");
-  if (qSel) {
-    qSel.addEventListener("change", function(){
-      if (this.value === "Air Exclusive (Beta)" && hasBridge()) {
-        window.AndroidBridge.pickAirZipFile();
-      }
-    });
-  }
+    const qSel = document.getElementById("bgmiQuality");
+    if (qSel && !qSel.dataset.tmBound) {
+      qSel.dataset.tmBound = "1";
+      qSel.addEventListener("change", function(){
+        if (this.value === "Air Exclusive (Beta)" && hasBridge()) {
+          window.AndroidBridge.pickAirZipFile();
+        }
+      });
+    }
 
-  const applyBtn = document.getElementById("applyBgmi");
-  if (applyBtn) {
-    applyBtn.addEventListener("click", function(e){
-      if (hasBridge()) {
+    const applyBtn = document.getElementById("applyBgmi");
+    if (applyBtn && !applyBtn.dataset.tmBound) {
+      applyBtn.dataset.tmBound = "1";
+      applyBtn.addEventListener("click", function(e){
+        if (hasBridge()) {
+          e.stopImmediatePropagation();
+          const cfg = JSON.stringify({
+            resolution: document.getElementById("bgmiResolution")?.value || "Default",
+            quality: document.getElementById("bgmiQuality")?.value || "Smooth",
+            fps: document.getElementById("bgmiFrameRate")?.value || "60 FPS",
+            style: document.getElementById("bgmiColorStyle")?.value || "Colorful",
+            shadows: !!document.querySelector("#page-bgmi .card:nth-of-type(2) .switch")?.checked,
+            aa: !!document.getElementById("bgmiAntiAliasing")?.checked,
+            aaLevel: document.getElementById("bgmiAntiAliasingLevel")?.value || "Default"
+          });
+          window.AndroidBridge.applyBgmiSettings(cfg);
+        }
+      }, true);
+    }
+
+    const installBtn = document.getElementById("installModule");
+    const fileInp = document.getElementById("moduleFile");
+    if (fileInp && !fileInp.dataset.tmBound) {
+      fileInp.dataset.tmBound = "1";
+      fileInp.addEventListener("click", function(e){
+        if (hasBridge() && typeof window.AndroidBridge.openModulePicker === "function") {
+          e.preventDefault();
+          window.AndroidBridge.openModulePicker();
+        }
+      });
+    }
+    if (installBtn && !installBtn.dataset.tmBound) {
+      installBtn.dataset.tmBound = "1";
+      installBtn.addEventListener("click", function(e){
+        e.preventDefault();
         e.stopImmediatePropagation();
-        const cfg = JSON.stringify({
-          resolution: document.getElementById("bgmiResolution")?.value || "Default",
-          quality: document.getElementById("bgmiQuality")?.value || "Smooth",
-          fps: document.getElementById("bgmiFrameRate")?.value || "60 FPS",
-          style: document.getElementById("bgmiColorStyle")?.value || "Colorful",
-          shadows: !!document.querySelector("#page-bgmi .card:nth-of-type(2) .switch")?.checked,
-          aa: !!document.getElementById("bgmiAntiAliasing")?.checked,
-          aaLevel: document.getElementById("bgmiAntiAliasingLevel")?.value || "Default"
-        });
-        window.AndroidBridge.applyBgmiSettings(cfg);
-      }
-    }, true);
-  }
+        if (hasBridge() && typeof window.AndroidBridge.openModulePicker === "function") {
+          window.AndroidBridge.openModulePicker();
+        } else if (fileInp) {
+          fileInp.click();
+        }
+      }, true);
+    }
 
-  window.addEventListener("DOMContentLoaded", function(){
     if (hasBridge()) {
       window.AndroidBridge.refreshShizukuStatus();
+      window.AndroidBridge.refreshInstalledModules();
     }
-  });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", bindAll);
+  } else {
+    bindAll();
+  }
 })();
 </script>
 
