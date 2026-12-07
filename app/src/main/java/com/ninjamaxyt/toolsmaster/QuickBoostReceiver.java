@@ -88,7 +88,8 @@ public class QuickBoostReceiver extends BroadcastReceiver {
             PendingIntent actionPi = PendingIntent.getBroadcast(ctx, 101, actionIntent, piFlags);
 
             NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL_ID)
-                    .setSmallIcon(android.R.drawable.ic_menu_manage)
+                    .setSmallIcon(R.drawable.ic_quick_boost)
+                    .setColor(0xFFEF4444)
                     .setContentTitle("Tools Master · Quick Boost")
                     .setContentText(statusText)
                     .setStyle(new NotificationCompat.BigTextStyle().bigText(statusText))

@@ -2,6 +2,7 @@ package com.ninjamaxyt.toolsmaster;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
@@ -19,6 +20,10 @@ public class QuickBoostTileService extends TileService {
         if (tile == null) return;
         tile.setState(state);
         tile.setLabel("Quick Boost");
+        int iconRes = (state == Tile.STATE_ACTIVE)
+                ? R.drawable.ic_quick_boost_active
+                : R.drawable.ic_quick_boost;
+        tile.setIcon(Icon.createWithResource(this, iconRes));
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             tile.setSubtitle(subtitle);
         }
