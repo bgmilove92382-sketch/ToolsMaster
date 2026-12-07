@@ -485,6 +485,14 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
  <div class="card">
   <div class="setting-row"><div class="setting-copy"><strong>Tools Master Version</strong><small>WebUI concept build</small></div><span class="tag">v1.0</span></div>
   <div class="setting-row"><div class="setting-copy"><strong>Theme</strong><small>One consistent light theme across all sections.</small></div><span class="tag ready">White / Blue</span></div>
+  <div class="setting-row"><div class="setting-copy"><strong>Notification Quick Boost</strong><small>1-tap notification to stop background apps &amp; trim cache</small></div><input id="quickBoostNotifSwitch" class="switch" type="checkbox" checked onchange="window.tmToggleQuickBoostNotif(this.checked)"></div>
+  <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+   <div class="setting-copy"><strong>Quick Boost Whitelist (Keep Alive)</strong><small>APatch, Shizuku, Games, Benchmarks, WhatsApp &amp; Telegram are protected automatically. Add extra package names (comma-separated):</small></div>
+   <div style="display:flex;gap:8px;">
+    <input id="quickBoostExcludeInput" type="text" placeholder="e.g. com.instagram.android, com.sbi.lotusintouch" style="flex:1;padding:8px 11px;border-radius:10px;border:1px solid #cbd5e1;font-size:12px;background:#f8fafc;color:#0f172a;outline:none;">
+    <button type="button" class="btn soft" style="padding:8px 12px;font-size:12px;border-radius:10px;" onclick="window.tmSaveQuickBoostExcludes()">Save</button>
+   </div>
+  </div>
   <div class="setting-row"><div class="setting-copy"><strong>Haptic Feedback</strong><small>Preference placeholder</small></div><input class="switch" type="checkbox" checked></div>
  </div>
  <div class="card">
@@ -850,7 +858,18 @@ document.getElementById('moduleFile').addEventListener('change',e=>{
       modPage.appendChild(div);
     }
 
-    const tgl = document.getElementById("shizukuServiceToggle");
+    const qbSw = document.getElementById("quickBoostNotifSwitch");
+    if (qbSw && !qbSw.dataset.tmBound) {
+      qbSw.dataset.tmBound = "1";
+      if (hasBridge() && window.AndroidBridge.isQuickBoostNotifEnabled) {
+        try { qbSw.checked = !!window.AndroidBridge.isQuickBoostNotifEnabled(); } catch(e) {}
+      }
+      const qbEx = document.getElementById("quickBoostExcludeInput");
+      if (qbEx && hasBridge() && window.AndroidBridge.getQuickBoostExcludes) {
+        try { qbEx.value = window.AndroidBridge.getQuickBoostExcludes() || ""; } catch(e) {}
+      }
+    }
+        const tgl = document.getElementById("shizukuServiceToggle");
     if (tgl && !tgl.dataset.tmBound) {
       tgl.dataset.tmBound = "1";
       tgl.addEventListener("change", function(){

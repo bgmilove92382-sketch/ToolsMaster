@@ -60,11 +60,57 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         initWebUi();
         requestNotificationPermissionIfNeeded();
+        if (QuickBoostReceiver.isEnabled(this)) {
+            QuickBoostReceiver.showPersistentNotification(this, "Tap to boost RAM & trim cache · or tap Boost & Clear");
+        }
+        handleQuickBoostIntent(getIntent());
     }
 
     // ------------------------------------------------------------------
     // Module manager helpers
     // ------------------------------------------------------------------
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleQuickBoostIntent(intent);
+    }
+
+    private void handleQuickBoostIntent(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra(QuickBoostReceiver.EXTRA_QUICK_BOOST, false)) return;
+        intent.removeExtra(QuickBoostReceiver.EXTRA_QUICK_BOOST);
+        worker.execute(() -> {
+            boolean ready = false;
+            for (int i = 0; i < 8; i++) {
+                if (ModuleEngine.isShizukuReady()) { ready = true; break; }
+                try { Thread.sleep(150); } catch (InterruptedException ignored) {}
+            }
+            if (!ready) {
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Enable Shizuku first to use Quick Boost", Toast.LENGTH_SHORT).show());
+                return;
+            }
+            try {
+                final String summary = ModuleEngine.runQuickRamAndCacheBoost(MainActivity.this);
+                QuickBoostReceiver.showPersistentNotification(MainActivity.this, summary);
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, summary, Toast.LENGTH_SHORT).show());
+            } catch (Throwable t) {
+                final String err = String.valueOf(t.getMessage());
+                runOnUiThread(() -> Toast.makeText(MainActivity.this, "Boost failed: " + err, Toast.LENGTH_SHORT).show());
+            }
+        });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_POST_NOTIF && grantResults != null && grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            if (QuickBoostReceiver.isEnabled(this)) {
+                QuickBoostReceiver.showPersistentNotification(this, "Tap to boost RAM & trim cache · or tap Boost & Clear");
+            }
+        }
+    }
 
     private void requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= 33
@@ -600,6 +646,32 @@ public class MainActivity extends AppCompatActivity {
                 }
                 runOnUiThread(() -> pushModuleStatus("Uninstalled", "Selected modules removed."));
             });
+        }
+
+        @JavascriptInterface
+        public boolean isQuickBoostNotifEnabled() {
+            return QuickBoostReceiver.isEnabled(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setQuickBoostNotifEnabled(final boolean enable) {
+            runOnUiThread(() -> {
+                QuickBoostReceiver.setEnabled(MainActivity.this, enable);
+                Toast.makeText(MainActivity.this,
+                        enable ? "Notification Quick Boost Enabled" : "Notification Quick Boost Hidden",
+                        Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        @JavascriptInterface
+        public String getQuickBoostExcludes() {
+            return QuickBoostReceiver.getCustomExcludes(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void setQuickBoostExcludes(final String csv) {
+            QuickBoostReceiver.setCustomExcludes(MainActivity.this, csv);
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, "Saved Quick Boost whitelist", Toast.LENGTH_SHORT).show());
         }
 
         @JavascriptInterface

@@ -911,6 +911,40 @@ public class ModuleEngine {
         }
     }
 
+    public static String runQuickRamAndCacheBoost(Context ctx) throws Exception {
+        if (!isShizukuReady()) {
+            throw new Exception("Shizuku is not connected");
+        }
+        String myPkg = ctx.getPackageName();
+        StringBuilder extraCase = new StringBuilder();
+        String customCsv = QuickBoostReceiver.getCustomExcludes(ctx);
+        if (customCsv != null && !customCsv.trim().isEmpty()) {
+            for (String raw : customCsv.split("[,\\s]+")) {
+                String p = raw.trim().replaceAll("[^a-zA-Z0-9._*]", "");
+                if (!p.isEmpty()) {
+                    extraCase.append("|").append(p);
+                }
+            }
+        }
+
+        String script = ""
+                + "COUNT=0\n"
+                + "for pkg in $(pm list packages -3 2>/dev/null | cut -d: -f2); do\n"
+                + "  case \"$pkg\" in\n"
+                + "    \"" + myPkg + "\"|moe.shizuku.privileged.api|me.bmax.apatch|me.weishu.kernelsu|com.topjohnwu.magisk|com.termux|frb.axeron.manager|com.sunprot.manager|com.whatsapp|com.whatsapp.w4b|org.telegram.messenger|com.pubg.imobile|com.krafton.bgmilite|com.tencent.ig|com.dts.freefireth|com.dts.freefiremax|skynet.cputhrottlingtest|com.antutu.*|com.google.android.inputmethod.*" + extraCase.toString() + ") continue ;;\n"
+                + "  esac\n"
+                + "  cmd activity force-stop \"$pkg\" 2>/dev/null && COUNT=$((COUNT+1))\n"
+                + "done\n"
+                + "am kill-all 2>/dev/null\n"
+                + "pm trim-caches 999G 2>/dev/null\n"
+                + "echo \"Stopped $COUNT apps & cleared cache\"\n";
+
+        KsuExecOutput res = runKsuCommand(script, null);
+        String out = (res.stdout == null ? "" : res.stdout.trim());
+        if (out.isEmpty()) out = "Background apps stopped & cache cleared";
+        return "Boosted! " + out;
+    }
+
     public static boolean isShizukuReady() {
         try {
             if (!Shizuku.pingBinder()) return false;
