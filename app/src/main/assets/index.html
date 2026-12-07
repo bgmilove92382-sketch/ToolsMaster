@@ -672,6 +672,9 @@ tmSplashRun();
 const navButtons=[...document.querySelectorAll('.nav button')];
 const pages=[...document.querySelectorAll('.page')];
 function switchTab(id){
+ if(id==='performance' && (!window.allInstalledApps || !window.allInstalledApps.length) && typeof loadBatteryAppsList==='function'){
+   setTimeout(loadBatteryAppsList, 60);
+ }
  if(id==='modules' && window.AndroidBridge && typeof window.AndroidBridge.requestNotificationPermission==='function'){
    try{ window.AndroidBridge.requestNotificationPermission(); }catch(e){}
  }
@@ -1574,14 +1577,22 @@ function renderBatteryApps() {
   listEl.innerHTML = html;
 }
 
-function loadBatteryAppsList() {
+function loadBatteryAppsList(retryCount) {
+  retryCount = retryCount || 0;
   try {
-    if (window.AndroidBridge && window.AndroidBridge.getInstalledAppsJson) {
+    if (window.AndroidBridge && typeof window.AndroidBridge.getInstalledAppsJson === 'function') {
       var raw = window.AndroidBridge.getInstalledAppsJson();
       allInstalledApps = JSON.parse(raw || '[]');
       renderBatteryApps();
+      return;
     }
   } catch (e) {}
+  if (retryCount < 6) {
+    setTimeout(function(){ loadBatteryAppsList(retryCount + 1); }, 500);
+  } else {
+    var listEl = document.getElementById('battery-app-list');
+    if (listEl) listEl.innerHTML = '<div style="text-align:center;padding:20px;font-size:12px;color:#64748b;">No user apps detected</div>';
+  }
 }
 
 function applyAppMode(pkg, mode) {
@@ -1951,5 +1962,14 @@ setTimeout(function() {
   }
 })();
 </script>
+
+<script id="TM_BATTERY_BACKUP_LOADER">
+setTimeout(function(){
+  if ((!window.allInstalledApps || !window.allInstalledApps.length) && typeof loadBatteryAppsList === 'function') {
+    loadBatteryAppsList(0);
+  }
+}, 5600);
+</script>
+
 </body>
 </html>
