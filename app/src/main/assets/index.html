@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<style id="tmBootBg">html,body{background:#f1f5fb!important;margin:0}html.tm-dark,html.tm-dark body{background:#070913!important}</style>
+<script>(function(){try{if((localStorage.getItem('tm_app_theme')||'dark')==='dark')document.documentElement.classList.add('tm-dark')}catch(e){}})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#e8ebf0">
@@ -318,13 +320,13 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 <body>
 <!--TM-SPLASH-START-->
 <style id="tmSplashCss">
-#tmSplash{position:fixed;inset:0;z-index:100000;overflow:hidden;font-family:'Plus Jakarta Sans','Poppins',system-ui,sans-serif;color:var(--ink,#0b1220);--s1:#2563eb;--s2:#0891b2;--s3:#7c3aed;--s4:#d97706;--s5:#db2777;--s6:#059669;--sr:#e11d48;--mc:var(--sr);--st:min(84vw,350px,43vh);touch-action:manipulation;user-select:none;contain:layout style paint}
-html.tm-dark #tmSplash{--s1:#38bdf8;--s2:#2dd4bf;--s3:#a78bfa;--s4:#fbbf24;--s5:#f472b6;--s6:#34d399;--sr:#fb7185}
-#tmSplash .bg{position:absolute;inset:0;background:var(--bg,#f1f5fb);transition:opacity .35s ease;will-change:opacity}
+#tmSplash{position:fixed;inset:0;z-index:100000;overflow:hidden;font-family:'Plus Jakarta Sans','Poppins',system-ui,sans-serif;color:var(--ink,#0b1220);background:var(--bg,#f1f5fb);--s1:#2563eb;--s2:#0891b2;--s3:#7c3aed;--s4:#d97706;--s5:#db2777;--s6:#059669;--sr:#e11d48;--mc:var(--sr);--st:min(84vw,350px,43vh);touch-action:manipulation;user-select:none}
+html.tm-dark #tmSplash{background:#070913;--s1:#38bdf8;--s2:#2dd4bf;--s3:#a78bfa;--s4:#fbbf24;--s5:#f472b6;--s6:#34d399;--sr:#fb7185}
+#tmSplash .bg{position:absolute;inset:0;background:inherit;transition:opacity .35s ease;will-change:opacity}
 #tmSplash .wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) 16px calc(env(safe-area-inset-bottom,0px) + 34px)}
 #tmSplash .hd{width:min(100%,410px);display:flex;align-items:center;justify-content:space-between;gap:10px;transition:opacity .25s}
 #tmSplash h1{margin:0;font-size:18px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
-#tmSplash .dev{font-size:11.5px;font-weight:700;color:var(--ink,#0b1220);background:var(--glass2,rgba(15,23,42,.06));border:1px solid var(--line);padding:5px 11px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%}
+#tmSplash .dev{font-size:11.5px;font-weight:700;color:var(--ink,#0b1220);background:var(--glass2,rgba(15,23,42,.06));border:1px solid var(--line);padding:5px 11px;border-radius:999px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:64%}
 #tmSplash .stg{position:relative;width:var(--st);height:var(--st);flex:none}
 #tmSplash .orb{position:absolute;inset:7%;border-radius:50%;border:1.5px dashed var(--line);transition:opacity .25s}
 #tmSplash .bms{position:absolute;inset:0;width:100%;height:100%;transition:opacity .25s}
@@ -358,7 +360,6 @@ html.tm-dark #tmSplash{--s1:#38bdf8;--s2:#2dd4bf;--s3:#a78bfa;--s4:#fbbf24;--s5:
 </style>
 <script id="tmSplashJs">
 (function(){
-try{document.documentElement.classList.toggle('tm-dark',(localStorage.getItem('tm_app_theme')||'dark')==='dark')}catch(e){}
 var N=[
 ["Shizuku Service","Dashboard · Connected","--s1",54,'<path d="M4 7h6l2 2h8a1 1 0 0 1 1 1v9H3V8a1 1 0 0 1 1-1Z"/><path d="M12 12v5m-2.5-2.5h5"/>'],
 ["Performance Profile","Tuning · Gaming profile on","--s3",68,'<path d="M6 9h12a3 3 0 0 1 2.8 2l1 3.2A2.2 2.2 0 0 1 19.7 17l-3-2H7.3l-3 2A2.2 2.2 0 0 1 1.2 14.2l1-3.2A3 3 0 0 1 5 9Z"/><path d="M7 11v4m-2-2h4m7-1h.01M17 14h.01"/>'],
@@ -386,7 +387,7 @@ function detectDeviceLabel(){
   } catch(e){}
   var u = navigator.userAgent || '';
   var m = u.match(/Android\s([\d.]+);\s([^;)]+?)(?:\sBuild|[;)])/);
-  var model = (m && m[2] && m[2] !== 'K') ? m[2].trim() : 'Android Device';
+  var model = (m && m[2] && m[2] !== 'K') ? m[2].trim() : 'Detecting device...';
   var ver = m ? (' · Android ' + m[1].split('.')[0]) : '';
   return model + ver;
 }
@@ -424,7 +425,7 @@ function build(){
     b+='<line class="bm" pathLength="1" style="--c:var('+f[2]+')" x1="50" y1="50" x2="'+(50+(x-50)*.8)+'" y2="'+(50+(y-50)*.8)+'"/>';});
   el=document.createElement('div');el.id='tmSplash';
   el.innerHTML='<div class="bg"></div><div class="wrap"><div class="hd"><h1>Tools Master</h1><div class="dev">'+detectDeviceLabel()+'</div></div>'
-   +'<div class="stg"><div class="orb"></div><svg class="bms" viewBox="0 0 100 100">'+b+'</svg><div class="sw"></div><div class="rf"></div><div class="logo">'+LOGO+'<img src="app_logo.png" alt="" onload="this.parentNode.querySelector('svg').style.display='none'" onerror="this.remove()"></div>'+n+'</div>'
+   +'<div class="stg"><div class="orb"></div><svg class="bms" viewBox="0 0 100 100">'+b+'</svg><div class="sw"></div><div class="rf"></div><div class="logo">'+LOGO+'<img src="app_logo.png" alt="" onload="this.parentNode.querySelector(\'svg\').style.display=\'none\'" onerror="this.remove()"></div>'+n+'</div>'
    +'<div class="mid"><div class="fc"></div><div class="num">40<small>FPS</small></div><div class="mw"></div></div><div class="cap"><b>Reading your device…</b><span>Baseline performance</span></div></div><div class="by">by NINJA MAX YT</div><div class="skip">Tap to skip</div>';
   document.body.appendChild(el);
   el.addEventListener('click',function(){if(!busy)fly()});
@@ -442,19 +443,20 @@ window.tmSplashRun=function(){
   clr();busy=false;build();tgt=cur=40;band=-1;
   var nd=el.querySelectorAll('.nd'),bm=el.querySelectorAll('.bm'),cb=q('.cap b'),cs=q('.cap span');
   S=q('.sw');NU=q('.num').firstChild;ld=ln=null;t0=performance.now();raf=requestAnimationFrame(loop);
-  at(syncDeviceLabelFromDashboard, 400);
-  at(syncDeviceLabelFromDashboard, 1400);
-  N.forEach(function(f,i){var t=500+i*620;
+  var devPoll = setInterval(syncDeviceLabelFromDashboard, 250);
+  at(function(){clearInterval(devPoll)}, 3500);
+  N.forEach(function(f,i){var t=450+i*620;
     at(function(){nd[i].classList.add('in');cb.textContent=f[0];cb.style.color='var('+f[2]+')';cs.textContent='Applying…'},t);
-    at(function(){nd[i].classList.add('on');bm[i].classList.add('on');cs.textContent=f[1];tgt=f[3];el.style.setProperty('--p',(f[3]-40)/80)},t+360);
+    at(function(){nd[i].classList.add('on');bm[i].classList.add('on');cs.textContent=f[1];tgt=f[3];el.style.setProperty('--p',(f[3]-40)/80)},t+350);
   });
-  at(function(){cb.textContent='All set';cb.style.color='var(--s6)';cs.textContent='Opening Tools Master';var s=document.createElement('div');s.className='shock';q('.stg').appendChild(s)},4450);
-  at(fly,4950);
+  at(function(){cb.textContent='All set';cb.style.color='var(--s6)';cs.textContent='Opening Tools Master';var s=document.createElement('div');s.className='shock';q('.stg').appendChild(s)},4400);
+  at(fly,4900);
 };
 tmSplashRun();
 })();
 </script>
 <!--TM-SPLASH-END-->
+
 
 
 
