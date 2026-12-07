@@ -59,7 +59,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         initWebUi();
-        requestNotificationPermissionIfNeeded();
         if (QuickBoostReceiver.isEnabled(this)) {
             QuickBoostReceiver.showPersistentNotification(this, "Tap to boost RAM & trim cache · or tap Boost & Clear");
         }
@@ -563,6 +562,11 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void openExternalUrl(final String url) {
             runOnUiThread(() -> MainActivity.this.openExternalUrl(url));
+        }
+
+        @JavascriptInterface
+        public void requestNotificationPermission() {
+            runOnUiThread(MainActivity.this::requestNotificationPermissionIfNeeded);
         }
 
         @JavascriptInterface
