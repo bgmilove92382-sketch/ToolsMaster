@@ -1840,7 +1840,7 @@ setTimeout(function() {
   window.tmOpenSupportLink = function(platform) {
     const url = (platform === "youtube")
       ? "https://www.youtube.com/@ninjamaxyt92"
-      : "https://t.me/YTNINJAMAXYT";
+      : "tg://resolve?domain=ninjamaxyt92";
     try {
       if (window.AndroidBridge && typeof window.AndroidBridge.openExternalUrl === "function") {
         window.AndroidBridge.openExternalUrl(url);
