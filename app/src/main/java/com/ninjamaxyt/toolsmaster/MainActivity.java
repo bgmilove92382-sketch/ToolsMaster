@@ -561,6 +561,11 @@ public class MainActivity extends AppCompatActivity {
     private class NativeBridge {
 
         @JavascriptInterface
+        public void openExternalUrl(final String url) {
+            runOnUiThread(() -> MainActivity.this.openExternalUrl(url));
+        }
+
+        @JavascriptInterface
         public void refreshShizukuStatus() {
             runOnUiThread(MainActivity.this::pushShizukuAndDeviceStateToWeb);
         }

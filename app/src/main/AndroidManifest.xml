@@ -18,7 +18,8 @@
 
     <application
         android:allowBackup="true"
-        android:icon="@mipmap/ic_launcher"
+        android:icon="@drawable/app_logo"
+        android:roundIcon="@drawable/app_logo"
         android:label="Tools Master"
         android:theme="@style/Theme.ToolsMaster">
         <activity
