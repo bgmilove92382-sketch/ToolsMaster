@@ -136,6 +136,37 @@ input[type=range]{width:100%;accent-color:var(--blue);margin:13px 0 4px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:#1f2e45;color:white;border-radius:99px;padding:11px 16px;font-size:11px;font-weight:750;box-shadow:0 8px 24px #17243a33;transition:.22s;z-index:20;max-width:90%;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media(min-width:520px){body{padding:18px 0}.app{border-radius:28px;overflow:hidden;box-shadow:0 18px 55px #28466e18;min-height:calc(100vh - 36px)}.nav{top:18px}}
+
+  #installedModulesHost {
+    transition: filter 0.25s ease, opacity 0.25s ease;
+  }
+  #installedModulesHost.tm-shizuku-locked {
+    filter: brightness(0.58) grayscale(0.45);
+    opacity: 0.46;
+    pointer-events: none;
+    user-select: none;
+  }
+  .tm-fab-locked {
+    filter: brightness(0.55) grayscale(0.55) !important;
+    opacity: 0.45 !important;
+    pointer-events: none !important;
+  }
+  #modulesLockBanner {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    margin: 0 0 10px 0;
+    border-radius: 12px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 600;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+  }
+  #modulesLockBanner.show {
+    display: flex;
+  }
 </style>
 
 
@@ -1606,5 +1637,46 @@ setTimeout(function() {
   </div>
  </div>
 
+
+<script>
+(function(){
+  function isShizukuActiveNow() {
+    const tgl = document.getElementById("shizukuServiceToggle");
+    if (tgl && tgl.checked) return true;
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.isShizukuReady === "function") {
+        return !!window.AndroidBridge.isShizukuReady();
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function findInstallFab() {
+    const btns = document.querySelectorAll("button, .fab, [onclick]");
+    for (const b of btns) {
+      const txt = (b.textContent || "").trim();
+      const oc = (b.getAttribute("onclick") || "") + " " + (b.id || "") + " " + (b.className || "");
+      if (txt === "+" || /install|addModule|moduleFile|fab/i.test(oc)) {
+        if (b.offsetWidth > 0 && b.offsetWidth <= 80 && b.offsetHeight <= 80) return b;
+      }
+    }
+    return null;
+  }
+
+  window.tmSyncModulesLockState = function(forceReady) {
+    const ready = (typeof forceReady === "boolean") ? forceReady : isShizukuActiveNow();
+    const host = document.getElementById("installedModulesHost");
+    const banner = document.getElementById("modulesLockBanner");
+    const fab = findInstallFab();
+    if (host) host.classList.toggle("tm-shizuku-locked", !ready);
+    if (banner) banner.classList.toggle("show", !ready);
+    if (fab) fab.classList.toggle("tm-fab-locked", !ready);
+  };
+
+  setInterval(function(){ window.tmSyncModulesLockState(); }, 600);
+  document.addEventListener("DOMContentLoaded", function(){ window.tmSyncModulesLockState(); });
+  window.addEventListener("focus", function(){ window.tmSyncModulesLockState(); });
+})();
+</script>
 </body>
 </html>
