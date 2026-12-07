@@ -330,7 +330,6 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
     flex-direction: column;
     justify-content: space-between;
     padding: 16px;
-    will-change: opacity;
     transition: opacity 0.4s ease;
   }
   #tmSplashIntro.tm-hidden { opacity: 0; pointer-events: none; }
@@ -340,22 +339,21 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
   .tm-sfx { background: #111827; border: 1px solid rgba(255,255,255,0.16); color: #e2e8f0; font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
   .tm-vp {
     position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden;
-    background: #0b1120; border: 2px solid rgba(244, 63, 94, 0.7);
+    background: #0b1120; border: 2px solid rgba(244, 63, 94, 0.72);
     box-shadow: 0 12px 30px rgba(0,0,0,0.75);
     transition: border-color 0.35s ease;
   }
   .tm-vp.boosted { border-color: rgba(16, 185, 129, 0.85); }
   .tm-vp video {
     position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    pointer-events: none;
+    pointer-events: none; transition: opacity 0.3s ease;
   }
   .tm-vp video::-webkit-media-controls,
   .tm-vp video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
-  #tmVidBefore { z-index: 2; opacity: 1; filter: contrast(1.06) saturate(0.85); }
-  #tmVidAfter { z-index: 1; opacity: 0; filter: contrast(1.08) saturate(1.15); }
+  #tmVidBefore { z-index: 2; opacity: 1; }
+  #tmVidAfter { z-index: 1; opacity: 0; }
   .tm-vp.boosted #tmVidBefore { opacity: 0; z-index: 1; }
   .tm-vp.boosted #tmVidAfter { opacity: 1; z-index: 2; }
-  .tm-vp.lag-jolt #tmVidBefore { transform: scale(1.03) translate(-3px, 2px); filter: contrast(1.25) brightness(0.85); }
   .tm-fps {
     position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px;
     background: rgba(7, 9, 15, 0.88); padding: 5px 11px;
@@ -370,7 +368,7 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
     position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 5px;
     background: rgba(7, 9, 15, 0.9); padding: 4px 10px;
     border-radius: 999px; border: 1px solid rgba(244, 63, 94, 0.6); z-index: 10;
-    animation: tmShake 0.35s infinite ease-in-out;
+    animation: tmShake 0.4s infinite ease-in-out;
   }
   .tm-emoji.happy { border-color: rgba(16, 185, 129, 0.8); animation: tmBounce 0.5s infinite alternate ease-in-out; }
   .tm-emoji-ico { font-size: 18px; line-height: 1; }
@@ -425,18 +423,18 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
     <video id="tmVidAfter" src="after_120fps.mp4" poster="after_poster.jpg" preload="auto" muted loop playsinline autoplay></video>
 
     <div class="tm-fps" id="tmFpsHud">
-      <span class="tm-fps-val" id="tmFpsVal">35 FPS</span>
-      <span class="tm-fps-tag" id="tmFpsTag">BEFORE · LAG</span>
+      <span class="tm-fps-val" id="tmFpsVal">40 FPS</span>
+      <span class="tm-fps-tag" id="tmFpsTag">BEFORE · 40HZ</span>
     </div>
 
     <div class="tm-emoji" id="tmEmoji">
       <span class="tm-emoji-ico" id="tmEmojiIco">🤬</span>
-      <span class="tm-emoji-txt" id="tmEmojiTxt">LAG STUTTER</span>
+      <span class="tm-emoji-txt" id="tmEmojiTxt">40 FPS CAP</span>
     </div>
 
     <div class="tm-dev">
       <span id="tmDevName">YOUR DEVICE · Scanning...</span>
-      <span id="tmDevState">40 FPS CAP</span>
+      <span id="tmDevState">DEFAULT MODE</span>
     </div>
   </div>
 
@@ -485,13 +483,12 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
     if(!ctx) return;
     const now = ctx.currentTime;
     if(type === 'angry'){
-      // Loud double angry growl / horn buzz
       [0, 0.24].forEach((offset, idx) => {
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.type = 'sawtooth';
         o.frequency.setValueAtTime(idx === 0 ? 145 : 118, now + offset);
         o.frequency.linearRampToValueAtTime(62, now + offset + 0.2);
-        g.gain.setValueAtTime(0.45, now + offset);
+        g.gain.setValueAtTime(0.48, now + offset);
         g.gain.exponentialRampToValueAtTime(0.005, now + offset + 0.21);
         o.connect(g); g.connect(ctx.destination);
         o.start(now + offset); o.stop(now + offset + 0.21);
@@ -501,17 +498,16 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
       o.type = 'triangle';
       o.frequency.setValueAtTime(580, now);
       o.frequency.exponentialRampToValueAtTime(1040, now + 0.14);
-      g.gain.setValueAtTime(0.38, now);
+      g.gain.setValueAtTime(0.4, now);
       g.gain.exponentialRampToValueAtTime(0.005, now + 0.16);
       o.connect(g); g.connect(ctx.destination);
       o.start(now); o.stop(now + 0.16);
     } else if(type === 'victory'){
-      // Loud celebratory 5-note happy fanfare
       [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
         const o = ctx.createOscillator(), g = ctx.createGain();
         o.type = 'triangle';
         o.frequency.setValueAtTime(f, now + i * 0.065);
-        g.gain.setValueAtTime(0.45, now + i * 0.065);
+        g.gain.setValueAtTime(0.48, now + i * 0.065);
         g.gain.exponentialRampToValueAtTime(0.005, now + i * 0.065 + 0.36);
         o.connect(g); g.connect(ctx.destination);
         o.start(now + i * 0.065); o.stop(now + i * 0.065 + 0.36);
@@ -528,44 +524,35 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
     }
   } catch(e){}
 
+  // Pure natural playback at 1.0x speed — ZERO artificial stutter/freeze!
   const vb = document.getElementById('tmVidBefore'), va = document.getElementById('tmVidAfter'), vp = document.getElementById('tmVp');
   vb.muted = true; va.muted = true;
+  vb.playbackRate = 1.0; va.playbackRate = 1.0;
   vb.play().catch(()=>{});
   va.play().catch(()=>{});
 
-  // Never call vb.pause() so Android WebView NEVER shows the grey play icon!
-  let step = 0;
-  const stutterTimer = setInterval(() => {
+  const fpsTimer = setInterval(() => {
     if(!boosted){
-      step++;
-      document.getElementById('tmFpsVal').textContent = Math.floor(32 + Math.random()*10) + ' FPS';
+      document.getElementById('tmFpsVal').textContent = Math.floor(38 + Math.random()*5) + ' FPS';
       if(vb.paused) vb.play().catch(()=>{});
-      if(step % 3 === 0){
-        vb.playbackRate = 0.25;
-        vp.classList.add('lag-jolt');
-      } else {
-        vb.playbackRate = (step % 2 === 0) ? 0.55 : 1.35;
-        vp.classList.remove('lag-jolt');
-      }
     } else {
       document.getElementById('tmFpsVal').textContent = Math.floor(118 + Math.random()*3) + ' FPS';
       if(va.paused) va.play().catch(()=>{});
     }
-  }, 160);
+  }, 220);
 
   setTimeout(() => playSfx('angry'), 200);
   setTimeout(() => {
     document.getElementById('tmSet1').classList.add('on');
     document.getElementById('tmSub1').textContent = 'Connected · ADB Shell Active';
     playSfx('switch');
-  }, 1500);
+  }, 1800);
 
   setTimeout(() => {
     document.getElementById('tmSet2').classList.add('on');
     document.getElementById('tmSub2').textContent = '120 FPS Extreme Unlocked';
     playSfx('switch');
     boosted = true;
-    vp.classList.remove('lag-jolt');
     vp.classList.add('boosted');
     document.getElementById('tmFpsHud').classList.add('boosted');
     document.getElementById('tmFpsTag').textContent = 'AFTER · 120HZ';
@@ -574,27 +561,27 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
     em.classList.add('happy');
     document.getElementById('tmEmojiIco').textContent = '🥳';
     document.getElementById('tmEmojiTxt').textContent = '120 FPS SMOOTH!';
-    va.currentTime = 0; va.playbackRate = 1.0; va.play().catch(()=>{});
-  }, 2800);
+    va.currentTime = 0; va.play().catch(()=>{});
+  }, 4000);
 
   setTimeout(() => {
     document.getElementById('tmSet3').classList.add('on');
     document.getElementById('tmSub3').textContent = '+1.8 GB RAM Freed · Zero Lag';
     playSfx('victory');
-  }, 4100);
+  }, 6000);
 
   const t0 = performance.now();
   function prog(now){
-    const p = Math.min(100, ((now - t0)/5700)*100);
+    const p = Math.min(100, ((now - t0)/8100)*100);
     document.getElementById('tmFill').style.width = p + '%';
     if(p < 100) requestAnimationFrame(prog);
   }
   requestAnimationFrame(prog);
 
-  setTimeout(() => document.getElementById('tmCurtain').classList.add('show'), 5600);
+  setTimeout(() => document.getElementById('tmCurtain').classList.add('show'), 8000);
 
   window.tmCloseSplash = function(){
-    clearInterval(stutterTimer);
+    clearInterval(fpsTimer);
     vb.pause(); va.pause();
     const el = document.getElementById('tmSplashIntro');
     el.classList.add('tm-hidden');
@@ -603,6 +590,8 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 })();
 </script>
 <!-- TM_SPLASH_END -->
+
+
 
 
 
