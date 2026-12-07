@@ -506,6 +506,7 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 const navButtons=[...document.querySelectorAll('.nav button')];
 const pages=[...document.querySelectorAll('.page')];
 function switchTab(id){
+ try { localStorage.setItem('tm_active_tab', id); } catch (e) {}
  navButtons.forEach(b=>b.classList.toggle('active',b.dataset.tab===id));
  pages.forEach(p=>p.classList.toggle('active',p.id==='page-'+id));
  const fab=document.getElementById('modulesFabWrap');
@@ -1750,6 +1751,24 @@ setTimeout(function() {
       });
     });
   });
+})();
+</script>
+
+<script>
+(function(){
+  function restoreLastTab() {
+    try {
+      const savedTab = localStorage.getItem('tm_active_tab');
+      if (savedTab && document.getElementById('page-' + savedTab)) {
+        switchTab(savedTab);
+      }
+    } catch (e) {}
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", restoreLastTab);
+  } else {
+    restoreLastTab();
+  }
 })();
 </script>
 </body>
