@@ -318,88 +318,95 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 <body>
 <!-- TM_SPLASH_START -->
 <style>
+  html, body { background: #07090f !important; }
   #tmSplashIntro {
     position: fixed;
     inset: 0;
-    z-index: 99999;
+    z-index: 999999;
     background: #07090f;
     color: #f8fafc;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     padding: 16px;
-    transition: opacity 0.45s ease;
+    will-change: opacity;
+    transition: opacity 0.4s ease;
   }
   #tmSplashIntro.tm-hidden { opacity: 0; pointer-events: none; }
   .tm-top { display: flex; justify-content: space-between; align-items: center; }
   .tm-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; color: #38bdf8; }
-  .tm-dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 10px #38bdf8; }
-  .tm-sfx { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.14); color: #cbd5e1; font-size: 11px; font-weight: 700; padding: 5px 11px; border-radius: 999px; }
+  .tm-dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+  .tm-sfx { background: #111827; border: 1px solid rgba(255,255,255,0.16); color: #e2e8f0; font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
   .tm-vp {
     position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden;
-    background: #0f172a; border: 1.5px solid rgba(244, 63, 94, 0.6);
-    box-shadow: 0 14px 35px rgba(0,0,0,0.7), 0 0 24px rgba(244, 63, 94, 0.25);
-    transition: border-color 0.4s ease, box-shadow 0.4s ease;
+    background: #0b1120; border: 2px solid rgba(244, 63, 94, 0.7);
+    box-shadow: 0 12px 30px rgba(0,0,0,0.75);
+    transition: border-color 0.35s ease;
   }
-  .tm-vp.boosted { border-color: rgba(16, 185, 129, 0.8); box-shadow: 0 14px 35px rgba(0,0,0,0.7), 0 0 30px rgba(16, 185, 129, 0.32); }
-  .tm-vp video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.25s ease; }
-  #tmVidBefore { filter: contrast(1.06) saturate(0.85); }
-  #tmVidAfter { opacity: 0; filter: contrast(1.06) saturate(1.12); }
-  .tm-vp.boosted #tmVidBefore { opacity: 0; }
-  .tm-vp.boosted #tmVidAfter { opacity: 1; }
-  .tm-vp.lag-jolt { transform: translate(1.5px, -1px); }
+  .tm-vp.boosted { border-color: rgba(16, 185, 129, 0.85); }
+  .tm-vp video {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+    pointer-events: none;
+  }
+  .tm-vp video::-webkit-media-controls,
+  .tm-vp video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
+  #tmVidBefore { z-index: 2; opacity: 1; filter: contrast(1.06) saturate(0.85); }
+  #tmVidAfter { z-index: 1; opacity: 0; filter: contrast(1.08) saturate(1.15); }
+  .tm-vp.boosted #tmVidBefore { opacity: 0; z-index: 1; }
+  .tm-vp.boosted #tmVidAfter { opacity: 1; z-index: 2; }
+  .tm-vp.lag-jolt #tmVidBefore { transform: scale(1.03) translate(-3px, 2px); filter: contrast(1.25) brightness(0.85); }
   .tm-fps {
     position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px;
-    background: rgba(7, 9, 15, 0.82); backdrop-filter: blur(8px); padding: 5px 11px;
-    border-radius: 10px; border: 1px solid rgba(244, 63, 94, 0.55); z-index: 5;
+    background: rgba(7, 9, 15, 0.88); padding: 5px 11px;
+    border-radius: 10px; border: 1px solid rgba(244, 63, 94, 0.65); z-index: 10;
   }
-  .tm-fps.boosted { border-color: rgba(16, 185, 129, 0.7); }
+  .tm-fps.boosted { border-color: rgba(16, 185, 129, 0.8); }
   .tm-fps-val { font-family: monospace; font-weight: 900; font-size: 15px; color: #fb7185; }
   .tm-fps.boosted .tm-fps-val { color: #34d399; }
-  .tm-fps-tag { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(244,63,94,0.22); color: #fda4af; }
-  .tm-fps.boosted .tm-fps-tag { background: rgba(16,185,129,0.22); color: #6ee7b7; }
+  .tm-fps-tag { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(244,63,94,0.25); color: #fda4af; }
+  .tm-fps.boosted .tm-fps-tag { background: rgba(16,185,129,0.25); color: #6ee7b7; }
   .tm-emoji {
     position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 5px;
-    background: rgba(7, 9, 15, 0.85); backdrop-filter: blur(8px); padding: 4px 10px;
-    border-radius: 999px; border: 1px solid rgba(244, 63, 94, 0.5); z-index: 5;
-    animation: tmShake 0.38s infinite ease-in-out;
+    background: rgba(7, 9, 15, 0.9); padding: 4px 10px;
+    border-radius: 999px; border: 1px solid rgba(244, 63, 94, 0.6); z-index: 10;
+    animation: tmShake 0.35s infinite ease-in-out;
   }
-  .tm-emoji.happy { border-color: rgba(16, 185, 129, 0.7); animation: tmBounce 0.55s infinite alternate ease-in-out; }
+  .tm-emoji.happy { border-color: rgba(16, 185, 129, 0.8); animation: tmBounce 0.5s infinite alternate ease-in-out; }
   .tm-emoji-ico { font-size: 18px; line-height: 1; }
   .tm-emoji-txt { font-size: 10px; font-weight: 800; color: #fda4af; }
   .tm-emoji.happy .tm-emoji-txt { color: #6ee7b7; }
   .tm-dev {
     position: absolute; bottom: 8px; left: 10px; right: 10px; display: flex; justify-content: space-between;
-    background: rgba(7, 9, 15, 0.78); backdrop-filter: blur(6px); padding: 4px 10px; border-radius: 8px;
-    font-size: 10px; color: #cbd5e1; font-weight: 600; z-index: 5;
+    background: rgba(7, 9, 15, 0.85); padding: 4px 10px; border-radius: 8px;
+    font-size: 10px; color: #cbd5e1; font-weight: 600; z-index: 10;
   }
   .tm-sets { display: flex; flex-direction: column; gap: 9px; }
   .tm-row {
     display: flex; justify-content: space-between; align-items: center;
-    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-    padding: 12px 14px; border-radius: 16px; transition: all 0.3s ease;
+    background: #0f1623; border: 1px solid rgba(255,255,255,0.08);
+    padding: 12px 14px; border-radius: 16px; transition: all 0.25s ease;
   }
-  .tm-row.on { background: rgba(56, 189, 248, 0.1); border-color: rgba(56, 189, 248, 0.45); }
+  .tm-row.on { background: #0c2238; border-color: rgba(56, 189, 248, 0.55); }
   .tm-row h4 { font-size: 13px; font-weight: 700; color: #f1f5f9; margin: 0; }
   .tm-row p { font-size: 11px; color: #94a3b8; margin: 2px 0 0; }
   .tm-row.on p { color: #38bdf8; }
-  .tm-pill { width: 42px; height: 24px; border-radius: 999px; background: #1e293b; padding: 3px; transition: background 0.25s; }
+  .tm-pill { width: 42px; height: 24px; border-radius: 999px; background: #1e293b; padding: 3px; }
   .tm-row.on .tm-pill { background: #0284c7; }
-  .tm-knob { width: 18px; height: 18px; border-radius: 50%; background: #94a3b8; transition: transform 0.28s cubic-bezier(0.34,1.56,0.64,1); }
+  .tm-knob { width: 18px; height: 18px; border-radius: 50%; background: #94a3b8; transition: transform 0.25s ease; }
   .tm-row.on .tm-knob { transform: translateX(18px); background: #fff; }
-  .tm-prog { width: 100%; height: 4px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+  .tm-prog { width: 100%; height: 4px; background: #1e293b; border-radius: 999px; overflow: hidden; }
   .tm-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #34d399); }
   .tm-curtain {
-    position: fixed; inset: 0; background: rgba(3, 5, 10, 0.9); backdrop-filter: blur(8px);
+    position: fixed; inset: 0; background: rgba(3, 5, 10, 0.92);
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    opacity: 0; pointer-events: none; transition: opacity 0.7s ease; z-index: 100000; text-align: center; padding: 24px;
+    opacity: 0; pointer-events: none; transition: opacity 0.6s ease; z-index: 1000000; text-align: center; padding: 24px;
   }
   .tm-curtain.show { opacity: 1; pointer-events: auto; }
   .tm-cta {
     background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff; border: none;
     padding: 16px 40px; font-size: 16px; font-weight: 800; letter-spacing: 0.06em;
-    border-radius: 999px; box-shadow: 0 10px 30px rgba(37,99,235,0.55);
+    border-radius: 999px; box-shadow: 0 10px 30px rgba(37,99,235,0.6);
   }
   .tm-sub { margin-top: 14px; font-size: 14px; font-weight: 600; color: #cbd5e1; }
   .tm-sub span { color: #38bdf8; font-weight: 800; }
@@ -414,11 +421,11 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
   </div>
 
   <div class="tm-vp" id="tmVp">
-    <video id="tmVidBefore" src="before_lag.mp4" muted loop playsinline autoplay></video>
-    <video id="tmVidAfter" src="after_120fps.mp4" muted loop playsinline></video>
+    <video id="tmVidBefore" src="before_lag.mp4" poster="before_poster.jpg" preload="auto" muted loop playsinline autoplay></video>
+    <video id="tmVidAfter" src="after_120fps.mp4" poster="after_poster.jpg" preload="auto" muted loop playsinline autoplay></video>
 
     <div class="tm-fps" id="tmFpsHud">
-      <span class="tm-fps-val" id="tmFpsVal">36 FPS</span>
+      <span class="tm-fps-val" id="tmFpsVal">35 FPS</span>
       <span class="tm-fps-tag" id="tmFpsTag">BEFORE · LAG</span>
     </div>
 
@@ -460,32 +467,54 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 (function(){
   let sfxOn = true, ctx = null, boosted = false;
   window.tmUnlockAudio = function(){
-    if(!ctx){ const AC = window.AudioContext || window.webkitAudioContext; if(AC) ctx = new AC(); }
-    if(ctx && ctx.state === 'suspended') ctx.resume();
+    try {
+      if(!ctx){ const AC = window.AudioContext || window.webkitAudioContext; if(AC) ctx = new AC(); }
+      if(ctx && ctx.state === 'suspended') ctx.resume();
+    } catch(e){}
   };
+  tmUnlockAudio();
+
   window.tmToggleSfx = function(e){
     e.stopPropagation(); tmUnlockAudio(); sfxOn = !sfxOn;
     document.getElementById('tmSfxBtn').textContent = sfxOn ? '🔊 SFX ON' : '🔇 SFX OFF';
   };
+
   function playSfx(type){
-    if(!sfxOn) return; tmUnlockAudio(); if(!ctx) return;
+    if(!sfxOn) return;
+    tmUnlockAudio();
+    if(!ctx) return;
     const now = ctx.currentTime;
     if(type === 'angry'){
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(115, now); o.frequency.linearRampToValueAtTime(68, now + 0.32);
-      g.gain.setValueAtTime(0.14, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.35);
+      // Loud double angry growl / horn buzz
+      [0, 0.24].forEach((offset, idx) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(idx === 0 ? 145 : 118, now + offset);
+        o.frequency.linearRampToValueAtTime(62, now + offset + 0.2);
+        g.gain.setValueAtTime(0.45, now + offset);
+        g.gain.exponentialRampToValueAtTime(0.005, now + offset + 0.21);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now + offset); o.stop(now + offset + 0.21);
+      });
     } else if(type === 'switch'){
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(540, now); o.frequency.exponentialRampToValueAtTime(920, now + 0.13);
-      g.gain.setValueAtTime(0.13, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-      o.connect(g); g.connect(ctx.destination); o.start(now); o.stop(now + 0.15);
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(580, now);
+      o.frequency.exponentialRampToValueAtTime(1040, now + 0.14);
+      g.gain.setValueAtTime(0.38, now);
+      g.gain.exponentialRampToValueAtTime(0.005, now + 0.16);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(now); o.stop(now + 0.16);
     } else if(type === 'victory'){
-      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+      // Loud celebratory 5-note happy fanfare
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
         const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'triangle'; o.frequency.setValueAtTime(f, now + i*0.06);
-        g.gain.setValueAtTime(0.14, now + i*0.06); g.gain.exponentialRampToValueAtTime(0.001, now + i*0.06 + 0.34);
-        o.connect(g); g.connect(ctx.destination); o.start(now + i*0.06); o.stop(now + i*0.06 + 0.34);
+        o.type = 'triangle';
+        o.frequency.setValueAtTime(f, now + i * 0.065);
+        g.gain.setValueAtTime(0.45, now + i * 0.065);
+        g.gain.exponentialRampToValueAtTime(0.005, now + i * 0.065 + 0.36);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(now + i * 0.065); o.stop(now + i * 0.065 + 0.36);
       });
     }
   }
@@ -501,26 +530,30 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 
   const vb = document.getElementById('tmVidBefore'), va = document.getElementById('tmVidAfter'), vp = document.getElementById('tmVp');
   vb.muted = true; va.muted = true;
+  vb.play().catch(()=>{});
+  va.play().catch(()=>{});
 
+  // Never call vb.pause() so Android WebView NEVER shows the grey play icon!
   let step = 0;
   const stutterTimer = setInterval(() => {
     if(!boosted){
       step++;
       document.getElementById('tmFpsVal').textContent = Math.floor(32 + Math.random()*10) + ' FPS';
+      if(vb.paused) vb.play().catch(()=>{});
       if(step % 3 === 0){
-        vb.pause();
+        vb.playbackRate = 0.25;
         vp.classList.add('lag-jolt');
       } else {
-        vb.play().catch(()=>{});
-        vb.playbackRate = (step % 2 === 0) ? 0.35 : 1.25;
+        vb.playbackRate = (step % 2 === 0) ? 0.55 : 1.35;
         vp.classList.remove('lag-jolt');
       }
     } else {
       document.getElementById('tmFpsVal').textContent = Math.floor(118 + Math.random()*3) + ' FPS';
+      if(va.paused) va.play().catch(()=>{});
     }
-  }, 170);
+  }, 160);
 
-  setTimeout(() => playSfx('angry'), 250);
+  setTimeout(() => playSfx('angry'), 200);
   setTimeout(() => {
     document.getElementById('tmSet1').classList.add('on');
     document.getElementById('tmSub1').textContent = 'Connected · ADB Shell Active';
@@ -565,11 +598,13 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
     vb.pause(); va.pause();
     const el = document.getElementById('tmSplashIntro');
     el.classList.add('tm-hidden');
-    setTimeout(() => el.remove(), 480);
+    setTimeout(() => el.remove(), 420);
   };
 })();
 </script>
 <!-- TM_SPLASH_END -->
+
+
 
 <div class="app">
 <header class="top">
