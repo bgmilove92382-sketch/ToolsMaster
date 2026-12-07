@@ -316,280 +316,137 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;back
 
 </head>
 <body>
-<!-- TM_SPLASH_START -->
-<style>
-  html, body { background: #07090f !important; }
-  #tmSplashIntro {
-    position: fixed;
-    inset: 0;
-    z-index: 999999;
-    background: #07090f;
-    color: #f8fafc;
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 16px;
-    transition: opacity 0.4s ease;
-  }
-  #tmSplashIntro.tm-hidden { opacity: 0; pointer-events: none; }
-  .tm-top { display: flex; justify-content: space-between; align-items: center; }
-  .tm-brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 13px; letter-spacing: 0.08em; color: #38bdf8; }
-  .tm-dot { width: 8px; height: 8px; border-radius: 50%; background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
-  .tm-sfx { background: #111827; border: 1px solid rgba(255,255,255,0.16); color: #e2e8f0; font-size: 11px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
-  .tm-vp {
-    position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 20px; overflow: hidden;
-    background: #0b1120; border: 2px solid rgba(244, 63, 94, 0.72);
-    box-shadow: 0 12px 30px rgba(0,0,0,0.75);
-    transition: border-color 0.35s ease;
-  }
-  .tm-vp.boosted { border-color: rgba(16, 185, 129, 0.85); }
-  .tm-vp video {
-    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-    pointer-events: none; transition: opacity 0.3s ease;
-  }
-  .tm-vp video::-webkit-media-controls,
-  .tm-vp video::-webkit-media-controls-start-playback-button { display: none !important; -webkit-appearance: none; }
-  #tmVidBefore { z-index: 2; opacity: 1; }
-  #tmVidAfter { z-index: 1; opacity: 0; }
-  .tm-vp.boosted #tmVidBefore { opacity: 0; z-index: 1; }
-  .tm-vp.boosted #tmVidAfter { opacity: 1; z-index: 2; }
-  .tm-fps {
-    position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px;
-    background: rgba(7, 9, 15, 0.88); padding: 5px 11px;
-    border-radius: 10px; border: 1px solid rgba(244, 63, 94, 0.65); z-index: 10;
-  }
-  .tm-fps.boosted { border-color: rgba(16, 185, 129, 0.8); }
-  .tm-fps-val { font-family: monospace; font-weight: 900; font-size: 15px; color: #fb7185; }
-  .tm-fps.boosted .tm-fps-val { color: #34d399; }
-  .tm-fps-tag { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: rgba(244,63,94,0.25); color: #fda4af; }
-  .tm-fps.boosted .tm-fps-tag { background: rgba(16,185,129,0.25); color: #6ee7b7; }
-  .tm-emoji {
-    position: absolute; top: 10px; right: 10px; display: flex; align-items: center; gap: 5px;
-    background: rgba(7, 9, 15, 0.9); padding: 4px 10px;
-    border-radius: 999px; border: 1px solid rgba(244, 63, 94, 0.6); z-index: 10;
-    animation: tmShake 0.4s infinite ease-in-out;
-  }
-  .tm-emoji.happy { border-color: rgba(16, 185, 129, 0.8); animation: tmBounce 0.5s infinite alternate ease-in-out; }
-  .tm-emoji-ico { font-size: 18px; line-height: 1; }
-  .tm-emoji-txt { font-size: 10px; font-weight: 800; color: #fda4af; }
-  .tm-emoji.happy .tm-emoji-txt { color: #6ee7b7; }
-  .tm-dev {
-    position: absolute; bottom: 8px; left: 10px; right: 10px; display: flex; justify-content: space-between;
-    background: rgba(7, 9, 15, 0.85); padding: 4px 10px; border-radius: 8px;
-    font-size: 10px; color: #cbd5e1; font-weight: 600; z-index: 10;
-  }
-  .tm-sets { display: flex; flex-direction: column; gap: 9px; }
-  .tm-row {
-    display: flex; justify-content: space-between; align-items: center;
-    background: #0f1623; border: 1px solid rgba(255,255,255,0.08);
-    padding: 12px 14px; border-radius: 16px; transition: all 0.25s ease;
-  }
-  .tm-row.on { background: #0c2238; border-color: rgba(56, 189, 248, 0.55); }
-  .tm-row h4 { font-size: 13px; font-weight: 700; color: #f1f5f9; margin: 0; }
-  .tm-row p { font-size: 11px; color: #94a3b8; margin: 2px 0 0; }
-  .tm-row.on p { color: #38bdf8; }
-  .tm-pill { width: 42px; height: 24px; border-radius: 999px; background: #1e293b; padding: 3px; }
-  .tm-row.on .tm-pill { background: #0284c7; }
-  .tm-knob { width: 18px; height: 18px; border-radius: 50%; background: #94a3b8; transition: transform 0.25s ease; }
-  .tm-row.on .tm-knob { transform: translateX(18px); background: #fff; }
-  .tm-prog { width: 100%; height: 4px; background: #1e293b; border-radius: 999px; overflow: hidden; }
-  .tm-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #34d399); }
-  .tm-curtain {
-    position: fixed; inset: 0; background: rgba(3, 5, 10, 0.92);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    opacity: 0; pointer-events: none; transition: opacity 0.6s ease; z-index: 1000000; text-align: center; padding: 24px;
-  }
-  .tm-curtain.show { opacity: 1; pointer-events: auto; }
-  .tm-cta {
-    background: linear-gradient(135deg, #38bdf8, #2563eb); color: #fff; border: none;
-    padding: 16px 40px; font-size: 16px; font-weight: 800; letter-spacing: 0.06em;
-    border-radius: 999px; box-shadow: 0 10px 30px rgba(37,99,235,0.6);
-  }
-  .tm-sub { margin-top: 14px; font-size: 14px; font-weight: 600; color: #cbd5e1; }
-  .tm-sub span { color: #38bdf8; font-weight: 800; }
-  @keyframes tmShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-2px) rotate(-4deg)} 75%{transform:translateX(2px) rotate(4deg)} }
-  @keyframes tmBounce { from{transform:translateY(0) scale(1)} to{transform:translateY(-3px) scale(1.06)} }
+<!--TM-SPLASH-START-->
+<style id="tmSplashCss">
+#tmSplash{position:fixed;inset:0;z-index:100000;overflow:hidden;font-family:'Plus Jakarta Sans','Poppins',system-ui,sans-serif;color:var(--ink,#0b1220);--s1:#2563eb;--s2:#0891b2;--s3:#7c3aed;--s4:#d97706;--s5:#db2777;--s6:#059669;--sr:#e11d48;--mc:var(--sr);--st:min(88vw,380px,45vh);touch-action:manipulation}
+html.tm-dark #tmSplash{--s1:#38bdf8;--s2:#2dd4bf;--s3:#a78bfa;--s4:#fbbf24;--s5:#f472b6;--s6:#34d399;--sr:#fb7185}
+#tmSplash .bg{position:absolute;inset:0;background:var(--bg,#f1f5fb);transition:opacity .4s}
+#tmSplash .bg::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--mc) 18%,transparent),transparent 58%)}
+#tmSplash .wrap{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 10px) 16px calc(env(safe-area-inset-bottom,0px) + 34px)}
+#tmSplash .hd{width:min(100%,400px);display:flex;align-items:center;gap:10px;transition:opacity .3s}
+#tmSplash h1{margin:0;font-size:19px;font-weight:800;letter-spacing:-.01em;flex:1}
+#tmSplash .dev{font-size:12px;color:var(--mute,#5b6782);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:48%}
+#tmSplash .snd{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--raise,#fff);color:var(--ink);display:grid;place-items:center;padding:0;flex:none}
+#tmSplash .snd svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tmSplash .snd.m .w{display:none}
+#tmSplash .stg{position:relative;width:var(--st);height:var(--st);flex:none}
+#tmSplash .orb{position:absolute;inset:7%;border-radius:50%;border:1.5px dashed var(--line);animation:tmsF .8s backwards;transition:opacity .3s}
+#tmSplash .bms{position:absolute;inset:0;width:100%;height:100%;transition:opacity .3s}
+#tmSplash .bm{stroke:var(--c);stroke-width:1.3;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;opacity:.85}
+#tmSplash .bm.on{stroke-dashoffset:0;transition:stroke-dashoffset .55s ease-out}
+#tmSplash .sw{position:absolute;left:50%;top:50%;width:calc(var(--st)*.6);height:calc(var(--st)*.6);margin:calc(var(--st)*-.3) 0 0 calc(var(--st)*-.3);border-radius:50%;background:conic-gradient(from 0deg,transparent 0 62%,color-mix(in srgb,var(--mc) 85%,transparent) 100%);-webkit-mask:radial-gradient(circle,transparent 64%,#000 66%);mask:radial-gradient(circle,transparent 64%,#000 66%);will-change:transform;transition:opacity .3s}
+#tmSplash .sw::after{content:"";position:absolute;left:50%;top:0;width:9px;height:9px;margin:-1px 0 0 -4.5px;border-radius:50%;background:var(--mc)}
+#tmSplash .rf{position:absolute;left:50%;top:50%;width:calc(var(--st)*.6);height:calc(var(--st)*.6);margin:calc(var(--st)*-.3) 0 0 calc(var(--st)*-.3);border-radius:50%;border:3px solid var(--mc);opacity:var(--p,0);transition:opacity .6s}
+#tmSplash .glw{position:absolute;left:50%;top:50%;width:calc(var(--st)*.74);height:calc(var(--st)*.74);margin:calc(var(--st)*-.37) 0 0 calc(var(--st)*-.37);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--mc) 50%,transparent),transparent 66%);opacity:calc(var(--p,0)*.9);transition:opacity .6s}
+#tmSplash .logo{position:absolute;left:50%;top:50%;width:calc(var(--st)*.3);height:calc(var(--st)*.3);margin:calc(var(--st)*-.15) 0 0 calc(var(--st)*-.15);border-radius:26%;overflow:hidden;animation:tmsIn .5s cubic-bezier(.2,.9,.3,1.2) backwards;transition:transform .6s cubic-bezier(.65,0,.25,1),opacity .3s}
+#tmSplash .logo img,#tmSplash .logo svg{width:100%;height:100%;display:block;object-fit:cover}
+#tmSplash .shock{position:absolute;left:50%;top:50%;width:calc(var(--st)*.3);height:calc(var(--st)*.3);margin:calc(var(--st)*-.15) 0 0 calc(var(--st)*-.15);border-radius:50%;border:3px solid var(--s1);animation:tmsShock .9s ease-out forwards;pointer-events:none}
+#tmSplash .nd{position:absolute;width:46px;height:46px;margin:-23px;border-radius:50%;background:var(--raise,#fff);border:1.5px solid var(--line);display:grid;place-items:center;color:var(--mute,#5b6782);visibility:hidden;transition:color .3s,border-color .3s,background .3s,box-shadow .3s,opacity .3s}
+#tmSplash .nd svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tmSplash .nd.in{visibility:visible;animation:tmsFly .75s cubic-bezier(.2,1.25,.4,1) backwards}
+#tmSplash .nd.on{color:var(--c);border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,var(--raise,#fff));box-shadow:0 0 18px color-mix(in srgb,var(--c) 45%,transparent)}
+#tmSplash .nd.on::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--c);animation:tmsRip .7s ease-out forwards}
+#tmSplash .mid{display:flex;align-items:center;gap:12px;transition:opacity .3s}
+#tmSplash .fc{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--mc) 15%,transparent);color:var(--mc);flex:none}
+#tmSplash .fc svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+#tmSplash .fc svg circle.e{fill:currentColor;stroke:none}
+#tmSplash .fc.pop{animation:tmsPop .45s cubic-bezier(.3,1.6,.5,1)}
+#tmSplash .fc.ang{animation:tmsShk .35s linear infinite}
+#tmSplash .num{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em;color:var(--mc)}
+#tmSplash .num small{font-size:13px;font-weight:700;color:var(--mute,#5b6782);margin-left:3px}
+#tmSplash .mw{font-size:13.5px;font-weight:700;min-width:104px}
+#tmSplash .cap{text-align:center;min-height:38px;transition:opacity .3s}
+#tmSplash .cap b{display:block;font-size:14px;font-weight:700}
+#tmSplash .cap span{font-size:12px;color:var(--mute,#5b6782)}
+#tmSplash .by{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 32px);text-align:center;font-size:11.5px;font-weight:700;letter-spacing:.05em;color:var(--mute,#5b6782);animation:tmsF .6s .4s backwards;transition:opacity .3s}
+#tmSplash .skip{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);text-align:center;font-size:11.5px;color:var(--mute,#5b6782);opacity:0;animation:tmsF .5s 1.5s forwards}
+#tmSplash.out .rf,#tmSplash.out .glw,#tmSplash.out .hd,#tmSplash.out .orb,#tmSplash.out .bms,#tmSplash.out .sw,#tmSplash.out .nd,#tmSplash.out .mid,#tmSplash.out .cap,#tmSplash.out .by{opacity:0}
+@keyframes tmsIn{from{opacity:0;transform:scale(.6)}}
+@keyframes tmsF{from{opacity:0}to{opacity:1}}
+@keyframes tmsFly{from{transform:translate(var(--fx),var(--fy)) rotate(var(--fr)) scale(.5)}}
+@keyframes tmsRip{to{transform:scale(1.9);opacity:0}}
+@keyframes tmsShock{from{transform:scale(1);opacity:.7}to{transform:scale(3.4);opacity:0}}
+@keyframes tmsPop{40%{transform:scale(1.3) rotate(-8deg)}}
+@keyframes tmsShk{25%{transform:translateX(-1.5px) rotate(-4deg)}75%{transform:translateX(1.5px) rotate(4deg)}}
+@media (prefers-reduced-motion:reduce){#tmSplash .nd,#tmSplash .fc{animation:none!important}}
 </style>
-
-<div id="tmSplashIntro" onclick="tmUnlockAudio()">
-  <div class="tm-top">
-    <div class="tm-brand"><span class="tm-dot"></span> TOOLS MASTER ENGINE</div>
-    <button class="tm-sfx" id="tmSfxBtn" onclick="tmToggleSfx(event)">🔊 SFX ON</button>
-  </div>
-
-  <div class="tm-vp" id="tmVp">
-    <video id="tmVidBefore" src="before_lag.mp4" poster="before_poster.jpg" preload="auto" muted loop playsinline autoplay></video>
-    <video id="tmVidAfter" src="after_120fps.mp4" poster="after_poster.jpg" preload="auto" muted loop playsinline autoplay></video>
-
-    <div class="tm-fps" id="tmFpsHud">
-      <span class="tm-fps-val" id="tmFpsVal">40 FPS</span>
-      <span class="tm-fps-tag" id="tmFpsTag">BEFORE · 40HZ</span>
-    </div>
-
-    <div class="tm-emoji" id="tmEmoji">
-      <span class="tm-emoji-ico" id="tmEmojiIco">🤬</span>
-      <span class="tm-emoji-txt" id="tmEmojiTxt">40 FPS CAP</span>
-    </div>
-
-    <div class="tm-dev">
-      <span id="tmDevName">YOUR DEVICE · Scanning...</span>
-      <span id="tmDevState">DEFAULT MODE</span>
-    </div>
-  </div>
-
-  <div class="tm-sets">
-    <div class="tm-row" id="tmSet1">
-      <div><h4>Shizuku Rootless Bridge</h4><p id="tmSub1">Initializing wireless ADB...</p></div>
-      <div class="tm-pill"><div class="tm-knob"></div></div>
-    </div>
-    <div class="tm-row" id="tmSet2">
-      <div><h4>120 FPS &amp; Ultra GFX Unlocker</h4><p id="tmSub2">Locked at 40 FPS baseline</p></div>
-      <div class="tm-pill"><div class="tm-knob"></div></div>
-    </div>
-    <div class="tm-row" id="tmSet3">
-      <div><h4>RAM &amp; Background Freeze</h4><p id="tmSub3">Standby memory cleanup</p></div>
-      <div class="tm-pill"><div class="tm-knob"></div></div>
-    </div>
-  </div>
-
-  <div class="tm-prog"><div class="tm-fill" id="tmFill"></div></div>
-
-  <div class="tm-curtain" id="tmCurtain">
-    <button class="tm-cta" onclick="tmCloseSplash()">GET STARTED</button>
-    <div class="tm-sub">Welcome to <span>Tools Master</span></div>
-  </div>
-</div>
-
-<script>
+<script id="tmSplashJs">
 (function(){
-  let sfxOn = true, ctx = null, boosted = false;
-  window.tmUnlockAudio = function(){
-    try {
-      if(!ctx){ const AC = window.AudioContext || window.webkitAudioContext; if(AC) ctx = new AC(); }
-      if(ctx && ctx.state === 'suspended') ctx.resume();
-    } catch(e){}
-  };
-  tmUnlockAudio();
-
-  window.tmToggleSfx = function(e){
-    e.stopPropagation(); tmUnlockAudio(); sfxOn = !sfxOn;
-    document.getElementById('tmSfxBtn').textContent = sfxOn ? '🔊 SFX ON' : '🔇 SFX OFF';
-  };
-
-  function playSfx(type){
-    if(!sfxOn) return;
-    tmUnlockAudio();
-    if(!ctx) return;
-    const now = ctx.currentTime;
-    if(type === 'angry'){
-      [0, 0.24].forEach((offset, idx) => {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sawtooth';
-        o.frequency.setValueAtTime(idx === 0 ? 145 : 118, now + offset);
-        o.frequency.linearRampToValueAtTime(62, now + offset + 0.2);
-        g.gain.setValueAtTime(0.48, now + offset);
-        g.gain.exponentialRampToValueAtTime(0.005, now + offset + 0.21);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(now + offset); o.stop(now + offset + 0.21);
-      });
-    } else if(type === 'switch'){
-      const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.setValueAtTime(580, now);
-      o.frequency.exponentialRampToValueAtTime(1040, now + 0.14);
-      g.gain.setValueAtTime(0.4, now);
-      g.gain.exponentialRampToValueAtTime(0.005, now + 0.16);
-      o.connect(g); g.connect(ctx.destination);
-      o.start(now); o.stop(now + 0.16);
-    } else if(type === 'victory'){
-      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'triangle';
-        o.frequency.setValueAtTime(f, now + i * 0.065);
-        g.gain.setValueAtTime(0.48, now + i * 0.065);
-        g.gain.exponentialRampToValueAtTime(0.005, now + i * 0.065 + 0.36);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(now + i * 0.065); o.stop(now + i * 0.065 + 0.36);
-      });
-    }
-  }
-
-  try {
-    if(window.AndroidBridge && typeof window.AndroidBridge.getDeviceInfo === 'function'){
-      const d = JSON.parse(window.AndroidBridge.getDeviceInfo());
-      if(d && d.model) document.getElementById('tmDevName').textContent = 'YOUR DEVICE · ' + d.model;
-    } else {
-      document.getElementById('tmDevName').textContent = 'YOUR DEVICE · Ready';
-    }
-  } catch(e){}
-
-  // Pure natural playback at 1.0x speed — ZERO artificial stutter/freeze!
-  const vb = document.getElementById('tmVidBefore'), va = document.getElementById('tmVidAfter'), vp = document.getElementById('tmVp');
-  vb.muted = true; va.muted = true;
-  vb.playbackRate = 1.0; va.playbackRate = 1.0;
-  vb.play().catch(()=>{});
-  va.play().catch(()=>{});
-
-  const fpsTimer = setInterval(() => {
-    if(!boosted){
-      document.getElementById('tmFpsVal').textContent = Math.floor(38 + Math.random()*5) + ' FPS';
-      if(vb.paused) vb.play().catch(()=>{});
-    } else {
-      document.getElementById('tmFpsVal').textContent = Math.floor(118 + Math.random()*3) + ' FPS';
-      if(va.paused) va.play().catch(()=>{});
-    }
-  }, 220);
-
-  setTimeout(() => playSfx('angry'), 200);
-  setTimeout(() => {
-    document.getElementById('tmSet1').classList.add('on');
-    document.getElementById('tmSub1').textContent = 'Connected · ADB Shell Active';
-    playSfx('switch');
-  }, 1800);
-
-  setTimeout(() => {
-    document.getElementById('tmSet2').classList.add('on');
-    document.getElementById('tmSub2').textContent = '120 FPS Extreme Unlocked';
-    playSfx('switch');
-    boosted = true;
-    vp.classList.add('boosted');
-    document.getElementById('tmFpsHud').classList.add('boosted');
-    document.getElementById('tmFpsTag').textContent = 'AFTER · 120HZ';
-    document.getElementById('tmDevState').textContent = '120 FPS LOCKED';
-    const em = document.getElementById('tmEmoji');
-    em.classList.add('happy');
-    document.getElementById('tmEmojiIco').textContent = '🥳';
-    document.getElementById('tmEmojiTxt').textContent = '120 FPS SMOOTH!';
-    va.currentTime = 0; va.play().catch(()=>{});
-  }, 4000);
-
-  setTimeout(() => {
-    document.getElementById('tmSet3').classList.add('on');
-    document.getElementById('tmSub3').textContent = '+1.8 GB RAM Freed · Zero Lag';
-    playSfx('victory');
-  }, 6000);
-
-  const t0 = performance.now();
-  function prog(now){
-    const p = Math.min(100, ((now - t0)/8100)*100);
-    document.getElementById('tmFill').style.width = p + '%';
-    if(p < 100) requestAnimationFrame(prog);
-  }
-  requestAnimationFrame(prog);
-
-  setTimeout(() => document.getElementById('tmCurtain').classList.add('show'), 8000);
-
-  window.tmCloseSplash = function(){
-    clearInterval(fpsTimer);
-    vb.pause(); va.pause();
-    const el = document.getElementById('tmSplashIntro');
-    el.classList.add('tm-hidden');
-    setTimeout(() => el.remove(), 420);
-  };
+try{document.documentElement.classList.toggle('tm-dark',(localStorage.getItem('tm_app_theme')||'dark')==='dark')}catch(e){}
+var N=[
+["Shizuku Service","Dashboard · Connected","--s1",52,[-1.3,-.3],'<path d="M4 7h6l2 2h8a1 1 0 0 1 1 1v9H3V8a1 1 0 0 1 1-1Z"/><path d="M12 12v5m-2.5-2.5h5"/>'],
+["Performance Profile","Tuning · Gaming profile on","--s3",64,[1.3,-.2],'<path d="M6 9h12a3 3 0 0 1 2.8 2l1 3.2A2.2 2.2 0 0 1 19.7 17l-3-2H7.3l-3 2A2.2 2.2 0 0 1 1.2 14.2l1-3.2A3 3 0 0 1 5 9Z"/><path d="M7 11v4m-2-2h4m7-1h.01M17 14h.01"/>'],
+["Display Resolution","Tuning · 85% Gaming FPS","--s2",78,[0,-1.2],'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 17h6"/>'],
+["Game Shader Compiler","Tuning · Compiled & Locked","--s4",92,[-1.3,.5],'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 10h8m-8 4h5"/>'],
+["Frame Rate","BGMI · 120 FPS","--s5",106,[1.3,.4],'<path d="M4 19a8 8 0 1 1 16 0"/><path d="m12 13 4-4"/><path d="M12 3v2"/>'],
+["Notification Quick Boost","Settings · Background apps trimmed","--s6",120,[0,1.2],'<path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>']],
+FC=[["--sr","Lagging","M9 11l7 3M27 11l-7 3","M11 27q7-6 14 0",0],["--s4","Waking up","","M12 25h12",1],["--s6","Running smooth","","M11 23q7 7 14 0",1],["--s1","Locked at 120","M10 17q3-4 6 0M20 17q3-4 6 0","M10 22q8 9 16 0",2]],
+T=[],el,busy,raf,mute=false,AC,tgt=40,cur=40,band,t0;
+var LOGO='<svg viewBox="0 0 84 84"><defs><linearGradient id="tmsG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#38bdf8"/><stop offset="1" stop-color="#4f46e5"/></linearGradient></defs><rect width="84" height="84" fill="url(#tmsG)"/><path fill="#fff" fill-rule="evenodd" d="M42 15 51 33 69 42 51 51 42 69 33 51 15 42 33 33Z M42 37a5 5 0 1 0 .01 0Z"/></svg>';
+function q(s){return el.querySelector(s)}
+function clr(){T.forEach(clearTimeout);T=[];cancelAnimationFrame(raf)}
+function at(f,ms){T.push(setTimeout(f,ms))}
+function tone(f,d,ty,v,sl){if(mute)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state=='suspended')AC.resume();var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type=ty||'sine';o.frequency.setValueAtTime(f,t);if(sl)o.frequency.exponentialRampToValueAtTime(sl,t+d);g.gain.setValueAtTime(v||.08,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function dev(){var u=navigator.userAgent||'',m=u.match(/Android\s([\d.]+);\s([^;)]+?)(?:\sBuild|[;)])/),n=m&&m[2]&&m[2]!='K'?m[2]:'Your device';return n+(m?' · Android '+m[1].split('.')[0]:'')}
+function face(i){var f=FC[i],c=q('.fc'),e=f[4]==2?'':'<circle class="e" cx="13" cy="17" r="1.8"/><circle class="e" cx="23" cy="17" r="1.8"/>';
+  el.style.setProperty('--mc','var('+f[0]+')');
+  c.innerHTML='<svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="16.5"/>'+e+'<path d="'+f[2]+'"/><path d="'+f[3]+'"/></svg>';
+  c.classList.remove('pop','ang');void c.offsetWidth;c.classList.add(i?'pop':'ang');q('.mw').textContent=f[1];}
+var S,NU,ld,ln;
+function loop(now){
+  var tt=(now-t0)/1000;cur+=(tgt-cur)*.04;
+  var qr=8+Math.max(0,cur-40)/80*110,dg=(Math.floor(tt*qr)/qr*230).toFixed(1);
+  if(dg!==ld){ld=dg;S.style.transform='rotate('+dg+'deg)'}
+  var n=Math.round(cur);if(n!==ln){ln=n;NU.nodeValue=n}
+  var b=cur<48?0:cur<72?1:cur<100?2:3;if(b!==band){band=b;face(b)}
+  raf=requestAnimationFrame(loop);}
+function build(){
+  var o=document.getElementById('tmSplash');if(o)o.remove();
+  var pc=document.getElementById('tmSplashPre');if(pc)pc.remove();
+  var n='',b='',W=innerWidth,H=innerHeight;
+  N.forEach(function(f,i){var a=(i*60-90)*Math.PI/180,x=50+43*Math.cos(a),y=50+43*Math.sin(a);
+    n+='<div class="nd" style="left:'+x+'%;top:'+y+'%;--c:var('+f[2]+');--fx:'+f[4][0]*W+'px;--fy:'+f[4][1]*H+'px;--fr:'+(i%2?'':'-')+'200deg"><svg viewBox="0 0 24 24">'+f[5]+'</svg></div>';
+    b+='<line class="bm" pathLength="1" style="--c:var('+f[2]+')" x1="50" y1="50" x2="'+(50+(x-50)*.8)+'" y2="'+(50+(y-50)*.8)+'"/>';});
+  el=document.createElement('div');el.id='tmSplash';
+  el.innerHTML='<div class="bg"></div><div class="wrap"><div class="hd"><h1>Tools Master</h1><div class="dev">'+dev()+'</div><button class="snd" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>'
+   +'<div class="stg"><div class="orb"></div><svg class="bms" viewBox="0 0 100 100">'+b+'</svg><div class="glw"></div><div class="sw"></div><div class="rf"></div><div class="logo">'+LOGO+'<img src="app_logo.png" alt="" onload="this.parentNode.querySelector(\'svg\').style.display=\'none\'" onerror="this.remove()"></div>'+n+'</div>'
+   +'<div class="mid"><div class="fc"></div><div class="num">40<small>FPS</small></div><div class="mw"></div></div><div class="cap"><b>Reading your device…</b><span>Baseline performance</span></div></div><div class="by">by NINJA MAX YT</div><div class="skip">Tap to skip</div>';
+  document.body.appendChild(el);
+  var A=document.querySelector('.app');if(A)A.style.visibility='hidden';
+  var s=q('.snd');s.addEventListener('click',function(e){e.stopPropagation();mute=!mute;s.classList.toggle('m',mute)});
+  el.addEventListener('click',function(){if(!busy)fly()});
+}
+function fly(){
+  busy=true;clr();el.classList.add('out');var A=document.querySelector('.app');if(A)A.style.visibility='';q('.skip').style.display='none';
+  var L=q('.logo'),H=document.querySelector('.brand .logo'),b=H&&H.getBoundingClientRect();
+  if(b&&b.width){var a=L.getBoundingClientRect();
+    L.style.transform='translate('+(b.left+b.width/2-a.left-a.width/2)+'px,'+(b.top+b.height/2-a.top-a.height/2)+'px) scale('+(b.width/a.width)+')';
+  }else L.style.opacity=0;
+  at(function(){q('.bg').style.opacity=0},450);
+  at(function(){el.remove()},850);
+}
+window.tmSplashRun=function(){
+  clr();busy=false;build();tgt=cur=40;band=-1;
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){at(fly,600);return}
+  var nd=el.querySelectorAll('.nd'),bm=el.querySelectorAll('.bm'),cb=q('.cap b'),cs=q('.cap span');
+  S=q('.sw');NU=q('.num').firstChild;ld=ln=null;t0=performance.now();raf=requestAnimationFrame(loop);
+  at(function(){tone(140,.3,'sawtooth',.04,80)},500);
+  N.forEach(function(f,i){var t=900+i*760;
+    at(function(){nd[i].classList.add('in');cb.textContent=f[0];cb.style.color='var('+f[2]+')';cs.textContent='Applying…'},t);
+    at(function(){tone(110,.16,'sine',.12,55)},t+520);
+    at(function(){nd[i].classList.add('on');bm[i].classList.add('on');cs.textContent=f[1];tgt=f[3];el.style.setProperty('--p',(f[3]-40)/80);try{navigator.vibrate&&navigator.vibrate(20)}catch(e){}tone(500+i*120,.18,'triangle',.08,850+i*120)},t+680);
+  });
+  at(function(){cb.textContent='All set';cb.style.color='var(--s6)';cs.textContent='Opening Tools Master';try{navigator.vibrate&&navigator.vibrate([30,40,60])}catch(e){}var s=document.createElement('div');s.className='shock';q('.stg').appendChild(s);[523,659,784,1047].forEach(function(f,i){setTimeout(function(){tone(f,.3,'sine',.07)},i*90)})},5900);
+  at(fly,6500);
+};
+var pre=document.createElement('div');pre.id='tmSplashPre';pre.style.cssText='position:fixed;inset:0;z-index:100000;background:var(--bg,#f1f5fb)';document.body.appendChild(pre);
+var go0=false;function go(){if(go0)return;go0=true;requestAnimationFrame(function(){requestAnimationFrame(tmSplashRun)})}
+if(document.readyState==='complete')go();else{addEventListener('load',go);setTimeout(go,1500)}
 })();
 </script>
-<!-- TM_SPLASH_END -->
+<!--TM-SPLASH-END-->
+
+
 
 
 
