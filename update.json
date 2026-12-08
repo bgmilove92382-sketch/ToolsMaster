@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 2,
-  "latestVersionName": "2.2.0",
-  "forceUpdate": false,
+  "latestVersionCode": 3,
+  "latestVersionName": "2.3.0",
+  "forceUpdate": true,
   "title": "Update Available!",
   "whatsNew": [
-    "v2.2.0 live release"
+    "New update available on Telegram"
   ],
   "telegramUrl": "https://t.me/ninjamaxyt92"
 }
