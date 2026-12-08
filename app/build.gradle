@@ -18,6 +18,9 @@ android {
         aidl true
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
     buildTypes {
         release {
             minifyEnabled false

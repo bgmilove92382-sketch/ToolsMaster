@@ -10,6 +10,18 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONArray;
+
 import java.io.File;
 import android.os.Environment;
 import android.os.StatFs;
@@ -63,6 +75,8 @@ public class MainActivity extends AppCompatActivity {
             QuickBoostReceiver.showPersistentNotification(this, "Tap to boost RAM & trim cache · or tap Boost & Clear");
         }
         handleQuickBoostIntent(getIntent());
+        checkRemoteUpdateAndTrackStats();
+
     }
 
     // ------------------------------------------------------------------
@@ -503,6 +517,8 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        checkRemoteUpdateAndTrackStats();
+
         pushShizukuAndDeviceStateToWeb();
     }
 
@@ -1043,4 +1059,258 @@ public class MainActivity extends AppCompatActivity {
             return "";
         }
     }
+
+    private static final String UPDATE_JSON_URL =
+            "https://raw.githubusercontent.com/bgmilove92382-sketch/ToolsMaster/main/update.json";
+    private static final String STATS_NS = "bgmilove92382-sketch-toolsmaster";
+    private Dialog activeForceDialog = null;
+
+    private void checkRemoteUpdateAndTrackStats() {
+        worker.execute(() -> {
+            trackAppVisitAndUser();
+            fetchAndEvaluateUpdateConfig();
+        });
+    }
+
+    private void trackAppVisitAndUser() {
+        try {
+            httpGetJson("https://api.counterapi.dev/v1/" + STATS_NS + "/visits/up");
+            android.content.SharedPreferences sp = getSharedPreferences("tm_stats_prefs", MODE_PRIVATE);
+            if (!sp.getBoolean("unique_user_counted", false)) {
+                String res = httpGetJson("https://api.counterapi.dev/v1/" + STATS_NS + "/users/up");
+                if (res != null && !res.isEmpty()) {
+                    sp.edit().putBoolean("unique_user_counted", true).apply();
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void fetchAndEvaluateUpdateConfig() {
+        try {
+            String raw = httpGetJson(UPDATE_JSON_URL + "?t=" + System.currentTimeMillis());
+            if (raw == null || raw.trim().isEmpty()) return;
+            JSONObject obj = new JSONObject(raw.trim());
+            int latestCode = obj.optInt("latestVersionCode", 1);
+            String latestName = obj.optString("latestVersionName", "");
+            boolean force = obj.optBoolean("forceUpdate", false);
+            String title = obj.optString("title", "Update Available!");
+            String tgUrl = obj.optString("telegramUrl", "https://t.me/ninjamaxyt92");
+            JSONArray notesArr = obj.optJSONArray("whatsNew");
+
+            int currentCode = getCurrentVersionCodeSafe();
+            String currentName = getCurrentVersionNameSafe();
+
+            if (force && currentCode < latestCode) {
+                StringBuilder bullets = new StringBuilder();
+                if (notesArr != null && notesArr.length() > 0) {
+                    for (int i = 0; i < notesArr.length(); i++) {
+                        String line = notesArr.optString(i, "").trim();
+                        if (!line.isEmpty()) {
+                            bullets.append("• ").append(line).append("\n");
+                        }
+                    }
+                } else {
+                    bullets.append("• New features & stability improvements");
+                }
+                final String finalTitle = title;
+                final String finalOldVer = "Old Version " + currentName + " (" + currentCode + ")";
+                final String finalNewVer = "New Version " + (latestName.isEmpty() ? ("v" + latestCode) : latestName);
+                final String finalBullets = bullets.toString().trim();
+                final String finalTg = (tgUrl == null || tgUrl.trim().isEmpty()) ? "https://t.me/ninjamaxyt92" : tgUrl.trim();
+
+                runOnUiThread(() -> showNonSkippableUpdateDialog(finalTitle, finalOldVer, finalNewVer, finalBullets, finalTg));
+            } else {
+                runOnUiThread(() -> {
+                    if (activeForceDialog != null && activeForceDialog.isShowing()) {
+                        try { activeForceDialog.dismiss(); } catch (Throwable ignored) {}
+                        activeForceDialog = null;
+                    }
+                });
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private int getCurrentVersionCodeSafe() {
+        try {
+            return BuildConfig.VERSION_CODE;
+        } catch (Throwable t) {
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                if (Build.VERSION.SDK_INT >= 28) return (int) pi.getLongVersionCode();
+                return pi.versionCode;
+            } catch (Throwable ignored) {
+                return 1;
+            }
+        }
+    }
+
+    private String getCurrentVersionNameSafe() {
+        try {
+            return BuildConfig.VERSION_NAME;
+        } catch (Throwable t) {
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return pi.versionName != null ? pi.versionName : "1.0.0";
+            } catch (Throwable ignored) {
+                return "1.0.0";
+            }
+        }
+    }
+
+    private String httpGetJson(String urlStr) {
+        HttpURLConnection conn = null;
+        try {
+            URL u = new URL(urlStr);
+            conn = (HttpURLConnection) u.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(6000);
+            conn.setReadTimeout(6000);
+            conn.setRequestProperty("User-Agent", "ToolsMaster-Updater");
+            int code = conn.getResponseCode();
+            if (code < 200 || code >= 300) return null;
+            BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) sb.append(line);
+            br.close();
+            return sb.toString();
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
+    private void showNonSkippableUpdateDialog(String title, String oldVer, String newVer, String whatsNewText, String tgUrl) {
+        if (isFinishing() || isDestroyed()) return;
+        if (activeForceDialog != null && activeForceDialog.isShowing()) return;
+
+        float d = getResources().getDisplayMetrics().density;
+        int pad = (int) (20 * d);
+
+        Dialog dlg = new Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+        dlg.setCancelable(false);
+        dlg.setCanceledOnTouchOutside(false);
+        dlg.setOnKeyListener((dialogInterface, keyCode, event) -> true);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setGravity(android.view.Gravity.CENTER);
+        root.setBackgroundColor(Color.parseColor("#B3000000"));
+        root.setPadding(pad, pad, pad, pad);
+
+        GradientDrawable cardBg = new GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                new int[]{Color.parseColor("#181038"), Color.parseColor("#2A1254"), Color.parseColor("#131A3A")}
+        );
+        cardBg.setCornerRadius(24 * d);
+        cardBg.setStroke((int) (2 * d), Color.parseColor("#7C3AED"));
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(cardBg);
+        card.setPadding(pad, pad, pad, pad);
+
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+        android.widget.ImageView iconView = new android.widget.ImageView(this);
+        int iconSize = (int) (54 * d);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(iconSize, iconSize);
+        iconLp.rightMargin = (int) (14 * d);
+        iconView.setLayoutParams(iconLp);
+        iconView.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+
+        LinearLayout metaCol = new LinearLayout(this);
+        metaCol.setOrientation(LinearLayout.VERTICAL);
+
+        TextView tvTitle = new TextView(this);
+        tvTitle.setText(title);
+        tvTitle.setTextColor(Color.WHITE);
+        tvTitle.setTextSize(19);
+        tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+
+        TextView tvApp = new TextView(this);
+        tvApp.setText("Tools Master");
+        tvApp.setTextColor(Color.parseColor("#E2E8F0"));
+        tvApp.setTextSize(13);
+
+        TextView tvOld = new TextView(this);
+        tvOld.setText(oldVer);
+        tvOld.setTextColor(Color.parseColor("#CBD5E1"));
+        tvOld.setTextSize(12);
+
+        TextView tvNew = new TextView(this);
+        tvNew.setText(newVer);
+        tvNew.setTextColor(Color.parseColor("#A5F3FC"));
+        tvNew.setTextSize(12);
+        tvNew.setTypeface(null, android.graphics.Typeface.BOLD);
+
+        metaCol.addView(tvTitle);
+        metaCol.addView(tvApp);
+        metaCol.addView(tvOld);
+        metaCol.addView(tvNew);
+
+        topRow.addView(iconView);
+        topRow.addView(metaCol);
+
+        TextView tvNotesHdr = new TextView(this);
+        tvNotesHdr.setText("\nWhat's New ✦");
+        tvNotesHdr.setTextColor(Color.WHITE);
+        tvNotesHdr.setTextSize(15);
+        tvNotesHdr.setTypeface(null, android.graphics.Typeface.BOLD);
+
+        TextView tvNotes = new TextView(this);
+        tvNotes.setText(whatsNewText);
+        tvNotes.setTextColor(Color.parseColor("#F1F5F9"));
+        tvNotes.setTextSize(13);
+        tvNotes.setLineSpacing(4 * d, 1.0f);
+
+        TextView tvForceNote = new TextView(this);
+        tvForceNote.setText("\nRequired update — please update via Telegram to continue.");
+        tvForceNote.setTextColor(Color.parseColor("#FDA4AF"));
+        tvForceNote.setTextSize(12);
+
+        Button btnUpdate = new Button(this);
+        btnUpdate.setText("UPDATE NOW");
+        btnUpdate.setAllCaps(true);
+        btnUpdate.setTextColor(Color.WHITE);
+        btnUpdate.setTextSize(14);
+        btnUpdate.setTypeface(null, android.graphics.Typeface.BOLD);
+
+        GradientDrawable btnBg = new GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{Color.parseColor("#3B82F6"), Color.parseColor("#8B5CF6")}
+        );
+        btnBg.setCornerRadius(14 * d);
+        btnUpdate.setBackground(btnBg);
+
+        LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (int) (48 * d)
+        );
+        btnLp.topMargin = (int) (16 * d);
+        btnUpdate.setLayoutParams(btnLp);
+
+        btnUpdate.setOnClickListener(v -> openExternalUrl(tgUrl));
+
+        card.addView(topRow);
+        card.addView(tvNotesHdr);
+        card.addView(tvNotes);
+        card.addView(tvForceNote);
+        card.addView(btnUpdate);
+
+        root.addView(card, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        ));
+
+        dlg.setContentView(root);
+        dlg.show();
+        activeForceDialog = dlg;
+    }
+
 }

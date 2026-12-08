@@ -1,0 +1,11 @@
+{
+  "latestVersionCode": 1,
+  "latestVersionName": "1.0.0",
+  "forceUpdate": false,
+  "title": "Update Available!",
+  "whatsNew": [
+    "Performance & Shizuku stability improvements",
+    "Bug fixes & smoother UI response"
+  ],
+  "telegramUrl": "https://t.me/ninjamaxyt92"
+}
