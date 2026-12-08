@@ -1067,7 +1067,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static final String UPDATE_JSON_URL =
-            "https://raw.githubusercontent.com/bgmilove92382-sketch/ToolsMaster/main/update.json";
+            "https://raw.githubusercontent.com/bgmilove92382-sketch/ToolsMaster/main/update.json?t=" + System.currentTimeMillis();
     private static final String STATS_NS = "bgmilove92382-sketch-toolsmaster";
     private Dialog activeForceDialog = null;
 
