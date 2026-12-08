@@ -1,11 +1,10 @@
 {
-  "latestVersionCode": 1,
-  "latestVersionName": "1.0.0",
-  "forceUpdate": false,
+  "latestVersionCode": 2,
+  "latestVersionName": "2.2.0",
+  "forceUpdate": true,
   "title": "Update Available!",
   "whatsNew": [
-    "Performance & Shizuku stability improvements",
-    "Bug fixes & smoother UI response"
+    "New BGMI config & lag fix"
   ],
   "telegramUrl": "https://t.me/ninjamaxyt92"
 }
