@@ -524,6 +524,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
+        if (activeForceDialog != null && activeForceDialog.isShowing()) return;
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
         } else {
@@ -539,6 +540,11 @@ public class MainActivity extends AppCompatActivity {
         } catch (Throwable ignored) {
         }
         worker.shutdown();
+        netExecutor.shutdownNow();
+        if (activeForceDialog != null) {
+            try { activeForceDialog.dismiss(); } catch (Throwable ignored) {}
+            activeForceDialog = null;
+        }
         super.onDestroy();
     }
 
@@ -1065,11 +1071,24 @@ public class MainActivity extends AppCompatActivity {
     private static final String STATS_NS = "bgmilove92382-sketch-toolsmaster";
     private Dialog activeForceDialog = null;
 
+    private final ExecutorService netExecutor = Executors.newSingleThreadExecutor();
+    private long lastUpdateCheckMs = 0L;
+    private boolean visitCountedThisLaunch = false;
+
     private void checkRemoteUpdateAndTrackStats() {
-        worker.execute(() -> {
-            trackAppVisitAndUser();
-            fetchAndEvaluateUpdateConfig();
-        });
+        long now = System.currentTimeMillis();
+        if (now - lastUpdateCheckMs < 10000L) return; // onCreate+onResume both call this
+        lastUpdateCheckMs = now;
+        final boolean countVisit = !visitCountedThisLaunch;
+        visitCountedThisLaunch = true;
+        if (netExecutor.isShutdown()) return;
+        try {
+            netExecutor.execute(() -> {
+                fetchAndEvaluateUpdateConfig();          // update check first, never blocked by stats
+                if (countVisit) trackAppVisitAndUser();
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
     private void trackAppVisitAndUser() {
@@ -1165,8 +1184,12 @@ public class MainActivity extends AppCompatActivity {
             URL u = new URL(urlStr);
             conn = (HttpURLConnection) u.openConnection();
             conn.setRequestMethod("GET");
-            conn.setConnectTimeout(6000);
-            conn.setReadTimeout(6000);
+            conn.setConnectTimeout(10000);
+            conn.setReadTimeout(10000);
+            conn.setUseCaches(false);
+            conn.setInstanceFollowRedirects(true);
+            conn.setRequestProperty("Cache-Control", "no-cache");
+            conn.setRequestProperty("Accept", "application/json, text/plain, */*");
             conn.setRequestProperty("User-Agent", "ToolsMaster-Updater");
             int code = conn.getResponseCode();
             if (code < 200 || code >= 300) return null;
@@ -1193,7 +1216,7 @@ public class MainActivity extends AppCompatActivity {
         Dialog dlg = new Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
         dlg.setCancelable(false);
         dlg.setCanceledOnTouchOutside(false);
-        dlg.setOnKeyListener((dialogInterface, keyCode, event) -> true);
+        dlg.setOnKeyListener((dialogInterface, keyCode, event) -> keyCode == android.view.KeyEvent.KEYCODE_BACK);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -1308,7 +1331,10 @@ public class MainActivity extends AppCompatActivity {
                 LinearLayout.LayoutParams.WRAP_CONTENT
         ));
 
-        dlg.setContentView(root);
+        dlg.setContentView(root, new android.view.ViewGroup.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        dlg.setOnDismissListener(di -> { if (activeForceDialog == dlg) activeForceDialog = null; });
         dlg.show();
         activeForceDialog = dlg;
     }
