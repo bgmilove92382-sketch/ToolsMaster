@@ -432,6 +432,7 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
+                syncWebVersionBadge(view);
                 pushShizukuAndDeviceStateToWeb();
             }
         });
