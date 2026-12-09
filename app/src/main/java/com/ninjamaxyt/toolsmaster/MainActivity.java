@@ -1071,7 +1071,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static final String UPDATE_JSON_URL =
-            "https://raw.githubusercontent.com/bgmilove92382-sketch/ToolsMaster/main/update.json?t=" + System.currentTimeMillis();
+            "https://raw.githubusercontent.com/bgmilove92382-sketch/ToolsMaster/main/update.json";
     private static final String STATS_NS = "bgmilove92382-sketch-toolsmaster";
     private Dialog activeForceDialog = null;
 
@@ -1095,18 +1095,57 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void trackAppVisitAndUser() {
+    private static final String STATS_WS = "bgmilove92382-sketchs-team-6489";
+    private static final String STATS_KEY = "ut_gaUjld9DYyanznmafti3XTRF1TJASh1kYoos2Abx";
+    private static final String STATS_BASE = "https://api.counterapi.dev/v2/";
+
+    private long tmCounter(String name, String action) {
+        HttpURLConnection c = null;
         try {
-            httpGetJson("https://api.counterapi.dev/v1/" + STATS_NS + "/visits/up");
-            android.content.SharedPreferences sp = getSharedPreferences("tm_stats_prefs", MODE_PRIVATE);
-            if (!sp.getBoolean("unique_user_counted", false)) {
-                String res = httpGetJson("https://api.counterapi.dev/v1/" + STATS_NS + "/users/up");
-                if (res != null && !res.isEmpty()) {
-                    sp.edit().putBoolean("unique_user_counted", true).apply();
-                }
+            String url = STATS_BASE + STATS_WS + "/" + name
+                    + (action.isEmpty() ? "" : "/" + action);
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setRequestMethod("GET");
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setRequestProperty("Accept", "application/json");
+            if (!STATS_KEY.isEmpty()) {
+                c.setRequestProperty("Authorization", "Bearer " + STATS_KEY);
             }
-        } catch (Throwable ignored) {
+
+            int code = c.getResponseCode();
+            InputStream is = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            if (is != null) {
+                byte[] buf = new byte[1024];
+                int n;
+                while ((n = is.read(buf)) != -1) bos.write(buf, 0, n);
+                is.close();
+            }
+            String body = bos.toString("UTF-8");
+            if (code != 200) {
+                Log.w("TM-Stats", name + " HTTP " + code + " " + body);
+                return -1;
+            }
+            return new JSONObject(body).getJSONObject("data").optLong("up_count", -1);
+        } catch (Throwable t) {
+            Log.w("TM-Stats", name + " failed: " + t.getMessage());
+            return -1;
+        } finally {
+            if (c != null) c.disconnect();
         }
+    }
+
+    private void trackAppVisitAndUser() {
+        SharedPreferences sp = getSharedPreferences("tm_stats", MODE_PRIVATE);
+        boolean firstInstall = !sp.getBoolean("user_counted", false);
+
+        long users = tmCounter("tm-users-6489a", firstInstall ? "up" : "");
+        if (firstInstall && users >= 0) sp.edit().putBoolean("user_counted", true).apply();
+
+        long visits = tmCounter("tm-visits-6489", "up");
+
+        Log.d("TM-Stats", "users=" + users + " visits=" + visits);
     }
 
     private void fetchAndEvaluateUpdateConfig() {
