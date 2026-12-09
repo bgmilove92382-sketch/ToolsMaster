@@ -445,6 +445,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         webView.loadUrl("file:///android_asset/index.html");
+        syncWebVersionBadge(webView);
     }
 
     private boolean isShizukuRunning() {
@@ -1380,6 +1381,20 @@ public class MainActivity extends AppCompatActivity {
         dlg.setOnDismissListener(di -> { if (activeForceDialog == dlg) activeForceDialog = null; });
         dlg.show();
         activeForceDialog = dlg;
+    }
+
+
+    private void syncWebVersionBadge(android.webkit.WebView webView) {
+        if (webView == null) return;
+        final String ver = getCurrentVersionNameSafe();
+        final String label = ver.startsWith("v") || ver.startsWith("V") ? ver : ("v" + ver);
+        final String js = "(function(){var el=document.getElementById('appVersionBadge');if(el){el.textContent='APP VERSION · " + label.replace("'", "\\'") + "';}})();";
+        webView.post(() -> {
+            try {
+                webView.evaluateJavascript(js, null);
+            } catch (Throwable ignored) {
+            }
+        });
     }
 
 }
