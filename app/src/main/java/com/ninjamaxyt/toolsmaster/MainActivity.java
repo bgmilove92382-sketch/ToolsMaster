@@ -1072,7 +1072,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private static final String UPDATE_JSON_URL =
-            "https://gist.githubusercontent.com/bgmilove92382-sketch/2ade31df9db0c8f4ebbcc315f37f22eb/raw/067a7332556746b865bc7858294ccfc67c72e566/update.json";
+            "https://gist.githubusercontent.com/bgmilove92382-sketch/2ade31df9db0c8f4ebbcc315f37f22eb/raw/update.json";
     private static final String STATS_NS = "bgmilove92382-sketch-toolsmaster";
     private Dialog activeForceDialog = null;
 
