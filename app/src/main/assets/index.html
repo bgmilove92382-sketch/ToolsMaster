@@ -2141,5 +2141,39 @@ setTimeout(function(){
 })();
 </script>
 
+<script id="tmGateSessionOnce">
+(function(){
+  const KEY = "tm_gate_done_session";
+  function markDone() {
+    try { sessionStorage.setItem(KEY, "1"); } catch (e) {}
+  }
+  function isDone() {
+    try { return sessionStorage.getItem(KEY) === "1"; } catch (e) { return false; }
+  }
+  const origOpen = window.tmOpenBgmiGate;
+  if (typeof origOpen === "function") {
+    window.tmOpenBgmiGate = function() {
+      if (isDone()) {
+        const m = document.getElementById("tmGameGateModal");
+        const p = document.getElementById("page-bgmi");
+        if (m) m.classList.remove("open");
+        if (p) p.classList.remove("tm-game-locked");
+        return;
+      }
+      origOpen(true);
+    };
+  }
+  const origSelect = window.tmSelectBgmiTarget;
+  if (typeof origSelect === "function") {
+    window.tmSelectBgmiTarget = function(pkg, label) {
+      origSelect(pkg, label);
+      const st = document.getElementById("tmGateStatus");
+      if (st && st.classList.contains("ok")) {
+        markDone();
+      }
+    };
+  }
+})();
+</script>
 </body>
 </html>
