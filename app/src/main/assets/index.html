@@ -2298,36 +2298,41 @@ setTimeout(function(){
 
 
 
+
+
+
+
+
 <style id="tmChipColorsOverrideCss">
-  /* Installed & unselected: clean light/white-tinted chip */
+  /* Default: all 4 chips look uniform white/light */
   #page-bgmi .tm-gv-chip,
   #page-bgmi [data-game-chip],
   #page-bgmi [data-pkg] {
-    background: rgba(248, 250, 252, 0.14) !important;
+    background: rgba(248, 250, 252, 0.16) !important;
     color: #f8fafc !important;
-    border: 1px solid rgba(248, 250, 252, 0.34) !important;
+    border: 1px solid rgba(248, 250, 252, 0.38) !important;
     box-shadow: none !important;
     opacity: 1 !important;
   }
 
-  /* Not installed: red */
-  #page-bgmi .tm-gv-chip.tm-chip-red,
-  #page-bgmi [data-game-chip].tm-chip-red,
-  #page-bgmi [data-pkg].tm-chip-red {
-    background: rgba(239, 68, 68, 0.22) !important;
-    color: #fecaca !important;
-    border: 1px solid rgba(248, 113, 113, 0.85) !important;
-    box-shadow: none !important;
-  }
-
-  /* Selected & installed: green (only one at a time) */
-  #page-bgmi .tm-gv-chip.tm-chip-green,
-  #page-bgmi [data-game-chip].tm-chip-green,
-  #page-bgmi [data-pkg].tm-chip-green {
+  /* Clicked & installed: green */
+  #page-bgmi .tm-gv-chip.tm-picked-green,
+  #page-bgmi [data-game-chip].tm-picked-green,
+  #page-bgmi [data-pkg].tm-picked-green {
     background: linear-gradient(135deg, #10b981, #059669) !important;
     color: #03150d !important;
     border: 1px solid #34d399 !important;
     box-shadow: 0 8px 20px -8px rgba(16, 185, 129, 0.65) !important;
+  }
+
+  /* Clicked & not installed: red */
+  #page-bgmi .tm-gv-chip.tm-picked-red,
+  #page-bgmi [data-game-chip].tm-picked-red,
+  #page-bgmi [data-pkg].tm-picked-red {
+    background: rgba(239, 68, 68, 0.24) !important;
+    color: #fecaca !important;
+    border: 1px solid rgba(248, 113, 113, 0.92) !important;
+    box-shadow: none !important;
   }
 </style>
 
@@ -2342,25 +2347,19 @@ setTimeout(function(){
 
   function getActivePkg() {
     try {
-      var p = localStorage.getItem("tm_active_game_pkg") || localStorage.getItem("tm_selected_game_pkg") || "com.pubg.imobile";
-      return (p || "com.pubg.imobile").trim();
+      return (localStorage.getItem("tm_active_game_pkg") || "com.pubg.imobile").trim();
     } catch (e) {
       return "com.pubg.imobile";
     }
   }
 
-  function setActivePkg(pkg, label) {
+  function getActiveLabel(pkg) {
     try {
-      localStorage.setItem("tm_active_game_pkg", pkg);
-      localStorage.setItem("tm_selected_game_pkg", pkg);
-      if (label) {
-        localStorage.setItem("tm_active_game_label", label);
-        localStorage.setItem("tm_selected_game_label", label);
-      }
-      if (window.AndroidBridge && typeof window.AndroidBridge.setTargetGamePackage === "function") {
-        window.AndroidBridge.setTargetGamePackage(pkg);
-      }
+      var lbl = localStorage.getItem("tm_active_game_label");
+      if (lbl) return lbl;
     } catch (e) {}
+    var found = GAMES.find(function(g){ return g.pkg === pkg; });
+    return found ? found.label : pkg;
   }
 
   function isPkgInstalled(pkg) {
@@ -2371,6 +2370,37 @@ setTimeout(function(){
       }
     } catch (e) {}
     return false;
+  }
+
+  function notifyNotInstalled(label) {
+    var msg = label + " is not installed";
+    try {
+      if (typeof toast === "function") toast(msg);
+    } catch (e) {}
+    try {
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification("Tools Master", { body: msg });
+      }
+    } catch (e) {}
+  }
+
+  function showNotInstalledPopup(label) {
+    var msg = label + " is not installed. Please install the game before applying settings.";
+    var existing = document.getElementById("tmNotInstalledPopup");
+    if (existing) existing.remove();
+
+    var wrap = document.createElement("div");
+    wrap.id = "tmNotInstalledPopup";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,5,13,0.72);";
+    wrap.innerHTML = '<div style="width:100%;max-width:360px;background:var(--raise,#0f1426);color:var(--ink,#f3f6fc);border:1px solid rgba(248,113,113,0.55);border-radius:24px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,0.6);">'
+      + '<div style="font-size:17px;font-weight:800;color:#fca5a5;margin-bottom:8px;">Game Not Installed</div>'
+      + '<div style="font-size:13px;line-height:1.5;color:var(--mute,#cbd5e1);margin-bottom:16px;">' + msg + '</div>'
+      + '<button type="button" id="tmCloseNotInstalledPopup" style="width:100%;padding:11px 14px;border-radius:14px;border:none;background:#ef4444;color:#fff;font-weight:800;font-size:13px;cursor:pointer;">OK</button>'
+      + '</div>';
+
+    document.body.appendChild(wrap);
+    var okBtn = document.getElementById("tmCloseNotInstalledPopup");
+    if (okBtn) okBtn.addEventListener("click", function(){ wrap.remove(); });
   }
 
   function extractPkg(el, idx) {
@@ -2384,69 +2414,83 @@ setTimeout(function(){
     return pkg;
   }
 
-  function syncChips() {
+  function renderVisuals(pickedPkg, triggerNotInstalledAlert) {
     var page = document.getElementById("page-bgmi");
     if (!page) return;
     var chips = Array.prototype.slice.call(page.querySelectorAll(".tm-gv-chip, [data-game-chip]"));
     if (!chips.length) return;
 
-    var activePkg = getActivePkg();
+    var curPkg = pickedPkg || getActivePkg();
     var pkgEl = document.getElementById("tmActiveChipPkg");
-    if (pkgEl) pkgEl.textContent = activePkg;
-
-    var selectedIdx = chips.findIndex(function(el, i) {
-      return extractPkg(el, i) === activePkg;
-    });
-    if (selectedIdx === -1) selectedIdx = 0;
+    if (pkgEl) pkgEl.textContent = curPkg;
 
     chips.forEach(function(el, i) {
       var pkg = extractPkg(el, i);
-      var installed = isPkgInstalled(pkg);
-      var isSelected = (i === selectedIdx);
-
-      el.classList.remove("on", "active", "tm-not-installed", "tm-chip-green", "tm-chip-red");
+      var isSelected = (pkg === curPkg);
+      el.classList.remove("on", "active", "tm-picked-green", "tm-picked-red", "tm-chip-green", "tm-chip-red", "tm-not-installed");
       if (isSelected) {
         el.classList.add("on", "active");
-      }
-
-      if (!installed) {
-        el.classList.add("tm-chip-red");
-      } else if (isSelected) {
-        el.classList.add("tm-chip-green");
+        if (isPkgInstalled(pkg)) {
+          el.classList.add("tm-picked-green");
+        } else {
+          el.classList.add("tm-picked-red");
+          if (triggerNotInstalledAlert) {
+            var lbl = (GAMES[i] && GAMES[i].label) || (el.textContent || "").trim() || pkg;
+            notifyNotInstalled(lbl);
+          }
+        }
       }
     });
   }
 
-  function bindChipClicks() {
+  function bindEvents() {
     var page = document.getElementById("page-bgmi");
     if (!page) return;
+
     var chips = Array.prototype.slice.call(page.querySelectorAll(".tm-gv-chip, [data-game-chip]"));
     chips.forEach(function(el, i) {
-      if (el.dataset.tmClickBound === "1") return;
-      el.dataset.tmClickBound = "1";
+      if (el.dataset.tmConceptBound === "1") return;
+      el.dataset.tmConceptBound = "1";
       el.addEventListener("click", function(ev) {
         ev.preventDefault();
         ev.stopPropagation();
         var pkg = extractPkg(el, i);
-        var label = (GAMES[i] && GAMES[i].label) || (el.textContent || "").trim();
-        setActivePkg(pkg, label);
-        syncChips();
-        if (typeof window.tmOpenBgmiGate === "function") {
-          window.tmOpenBgmiGate(false);
-        }
+        var label = (GAMES[i] && GAMES[i].label) || (el.textContent || "").trim() || pkg;
+        try {
+          localStorage.setItem("tm_active_game_pkg", pkg);
+          localStorage.setItem("tm_active_game_label", label);
+          if (window.AndroidBridge && typeof window.AndroidBridge.setTargetGamePackage === "function") {
+            window.AndroidBridge.setTargetGamePackage(pkg);
+          }
+        } catch (e) {}
+        renderVisuals(pkg, true);
       }, true);
     });
-  }
 
-  function boot() {
-    bindChipClicks();
-    syncChips();
+    if (!page.dataset.tmApplyGuardBound) {
+      page.dataset.tmApplyGuardBound = "1";
+      page.addEventListener("click", function(ev) {
+        var btn = ev.target && ev.target.closest("button, [role='button']");
+        if (!btn) return;
+        if (btn.classList.contains("tm-gv-chip") || btn.hasAttribute("data-game-chip")) return;
+        var txt = (btn.textContent || "").toLowerCase();
+        var id = (btn.id || "").toLowerCase();
+        if (txt.indexOf("apply") !== -1 || id.indexOf("apply") !== -1) {
+          var activePkg = getActivePkg();
+          if (!isPkgInstalled(activePkg)) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            showNotInstalledPopup(getActiveLabel(activePkg));
+          }
+        }
+      }, true);
+    }
   }
 
   document.addEventListener("DOMContentLoaded", function() {
-    boot();
-    setTimeout(boot, 250);
-    setTimeout(boot, 800);
+    bindEvents();
+    renderVisuals(getActivePkg(), false);
+    setTimeout(function(){ bindEvents(); renderVisuals(getActivePkg(), false); }, 300);
   });
 })();
 </script>
