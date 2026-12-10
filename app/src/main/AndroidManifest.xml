@@ -9,6 +9,7 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <queries>
         <package android:name="com.pubg.imobile" />
+        <package android:name="com.krafton.bgmilite" />
         <package android:name="com.tencent.ig" />
         <package android:name="com.pubg.krmobile" />
         <package android:name="com.rekoo.pubgm" />

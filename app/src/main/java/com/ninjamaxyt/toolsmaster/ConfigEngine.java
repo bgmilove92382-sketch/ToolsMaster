@@ -6,11 +6,13 @@ import android.provider.OpenableColumns;
 import android.net.Uri;
 import android.os.Environment;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -66,7 +68,7 @@ public class ConfigEngine {
         String targetCfg = baseGameDir + "/Config/Android";
         String targetSav = baseGameDir + "/SaveGames";
 
-        File workDir = new File(ctx.getCacheDir(), "live_patch");
+        File workDir = new File(ctx.getExternalCacheDir(), "live_patch");
         deleteRecursive(workDir);
         workDir.mkdirs();
 
@@ -76,12 +78,10 @@ public class ConfigEngine {
         File localUserCustom = new File(workDir, "UserCustom.ini");
 
         if (useShizuku) {
-            String pullCmd = "mkdir -p '" + workDir.getAbsolutePath() + "' && "
-                    + "(cp -f '" + targetSav + "/Active.sav' '" + localSav.getAbsolutePath() + "' 2>/dev/null || true) && "
-                    + "(cp -f '" + targetSav + "/SettingConfig_Slot.sav' '" + localSlotSav.getAbsolutePath() + "' 2>/dev/null || true) && "
-                    + "(cp -f '" + targetCfg + "/GameUserSettings.ini' '" + localGus.getAbsolutePath() + "' 2>/dev/null || true) && "
-                    + "(cp -f '" + targetCfg + "/UserCustom.ini' '" + localUserCustom.getAbsolutePath() + "' 2>/dev/null || true) && "
-                    + "chmod -R 777 '" + workDir.getAbsolutePath() + "'";
+            String pullCmd = "(cp -f '" + targetSav + "/Active.sav' '" + localSav.getAbsolutePath() + "' 2>/dev/null || true); "
+                    + "(cp -f '" + targetSav + "/SettingConfig_Slot.sav' '" + localSlotSav.getAbsolutePath() + "' 2>/dev/null || true); "
+                    + "(cp -f '" + targetCfg + "/GameUserSettings.ini' '" + localGus.getAbsolutePath() + "' 2>/dev/null || true); "
+                    + "(cp -f '" + targetCfg + "/UserCustom.ini' '" + localUserCustom.getAbsolutePath() + "' 2>/dev/null || true)";
             runShizukuShell(pullCmd);
         } else {
             File extSav = new File(targetSav, "Active.sav");
@@ -242,7 +242,7 @@ public class ConfigEngine {
             throw new Exception("Using built-in/default graphics profile.");
         }
 
-        File workDir = new File(ctx.getCacheDir(), "air_exclusive_work");
+        File workDir = new File(ctx.getExternalCacheDir(), "air_exclusive_work");
         deleteRecursive(workDir);
         workDir.mkdirs();
 
@@ -290,7 +290,7 @@ public class ConfigEngine {
         File targetPak = new File(pufferTempDir, foundPak.getName());
 
         if (useShizuku) {
-            String cmd = "mkdir -p '" + pufferTempDir + "' && cp -f '" + foundPak.getAbsolutePath() + "' '" + targetPak.getAbsolutePath() + "' && chmod 660 '" + targetPak.getAbsolutePath() + "'";
+            String cmd = "mkdir -p '" + pufferTempDir + "' && cp -f '" + foundPak.getAbsolutePath() + "' '" + targetPak.getAbsolutePath() + "' && (chmod 660 '" + targetPak.getAbsolutePath() + "' 2>/dev/null || true)";
             runShizukuShell(cmd);
         } else {
             new File(pufferTempDir).mkdirs();
@@ -498,10 +498,17 @@ public class ConfigEngine {
         try {
             Method newProc = Shizuku.class.getDeclaredMethod("newProcess", String[].class, String[].class, String.class);
             newProc.setAccessible(true);
-            Process p = (Process) newProc.invoke(null, new String[]{"sh", "-c", command}, null, null);
+            Process p = (Process) newProc.invoke(null, new String[]{"sh", "-c", command + " 2>&1"}, null, null);
+            StringBuilder out = new StringBuilder();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    out.append(line).append('\n');
+                }
+            }
             int code = p.waitFor();
             if (code != 0) {
-                throw new Exception("Shizuku shell exit code: " + code);
+                throw new Exception("exit " + code + ": " + out.toString().trim());
             }
         } catch (java.lang.reflect.InvocationTargetException ite) {
             Throwable cause = ite.getTargetException();

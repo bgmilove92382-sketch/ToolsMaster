@@ -1,0 +1,12 @@
+{
+  "latestVersionCode": 2,
+  "latestVersionName": "1.1",
+  "forceUpdate": false,
+  "title": "Tools Master v1.1 Update",
+  "telegramUrl": "https://t.me/ninjamaxyt92",
+  "whatsNew": [
+    "Live CounterAPI stats integrated",
+    "App version synced automatically with BuildConfig",
+    "Remote force-update popup ready"
+  ]
+}

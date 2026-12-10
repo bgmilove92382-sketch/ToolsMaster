@@ -56,6 +56,32 @@ public class MainActivity extends AppCompatActivity {
     private static final int REQ_PICK_MODULE = 3010;
     private static final int REQ_POST_NOTIF = 5001;
     private static final String BGMI_PKG = "com.pubg.imobile";
+    private static final String BGMI_AIR_PKG = "com.krafton.bgmilite";
+    private volatile String activeGamePkg = BGMI_PKG;
+
+    private boolean isPackageInstalledSafe(String pkg) {
+        if (pkg == null || pkg.trim().isEmpty()) return false;
+        try {
+            getPackageManager().getPackageInfo(pkg.trim(), 0);
+            return true;
+        } catch (Throwable ignored) {}
+        try {
+            return getPackageManager().getLaunchIntentForPackage(pkg.trim()) != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    private String getActiveGamePkg() {
+        String saved = getSharedPreferences("tm_perf_prefs", MODE_PRIVATE).getString("active_game_pkg", "");
+        if (saved != null && !saved.trim().isEmpty()) {
+            activeGamePkg = saved.trim();
+        }
+        if (activeGamePkg == null || activeGamePkg.trim().isEmpty()) {
+            activeGamePkg = BGMI_PKG;
+        }
+        return activeGamePkg;
+    }
 
     private WebView webView;
     private Uri selectedAirZipUri;
@@ -814,7 +840,7 @@ public class MainActivity extends AppCompatActivity {
                         });
                         return;
                     }
-                    ConfigEngine.setGamingBoost(BGMI_PKG, enable);
+                    ConfigEngine.setGamingBoost(getActiveGamePkg(), enable);
                     getSharedPreferences("tm_perf_state", MODE_PRIVATE).edit().putBoolean("gaming_boost", enable).apply();
                     runOnUiThread(() -> {
                         Toast.makeText(MainActivity.this,
@@ -975,10 +1001,10 @@ public class MainActivity extends AppCompatActivity {
             selectedAirZipUri = null;
             new Thread(() -> {
                 try {
-                    String paks = "/storage/emulated/0/Android/data/" + BGMI_PKG + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/Paks";
+                    String paks = "/storage/emulated/0/Android/data/" + getActiveGamePkg() + "/files/UE4Game/ShadowTrackerExtra/ShadowTrackerExtra/Saved/Paks";
                     String cmd = "rm -rf " + paks + "/puffer_temp/* && find " + paks + " -maxdepth 1 -type f ! -name 'filelist.json' ! -name 'version.ini' -delete";
                     if (isShizukuConnectedAndGranted()) {
-                        ConfigEngine.resetToDefault(BGMI_PKG, true);
+                        ConfigEngine.resetToDefault(getActiveGamePkg(), true);
                     }
                     runOnUiThread(() -> Toast.makeText(
                         MainActivity.this, "Potato Graphics removed from Paks", Toast.LENGTH_SHORT
@@ -1007,6 +1033,18 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public boolean isGameInstalled(final String pkg) {
+            return isPackageInstalledSafe(pkg);
+        }
+
+        @JavascriptInterface
+        public void setTargetGamePackage(final String pkg) {
+            if (pkg == null || pkg.trim().isEmpty()) return;
+            activeGamePkg = pkg.trim();
+            getSharedPreferences("tm_perf_prefs", MODE_PRIVATE).edit().putString("active_game_pkg", activeGamePkg).apply();
+        }
+
+        @JavascriptInterface
         public void applyBgmiSettings(String cfgJson) {
             new Thread(() -> {
                 try {
@@ -1016,6 +1054,11 @@ public class MainActivity extends AppCompatActivity {
                     }
 
                     JSONObject o = new JSONObject(cfgJson);
+                    final String targetPkg = getActiveGamePkg();
+                    if (!isPackageInstalledSafe(targetPkg)) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Game not installed (" + targetPkg + ")", Toast.LENGTH_LONG).show());
+                        return;
+                    }
                     String quality = o.optString("quality", "Smooth");
                     String res = o.optString("resolution", "Default").replace("×", "x");
                     int fps = Integer.parseInt(o.optString("fps", "60 FPS").replaceAll("[^0-9]", ""));
@@ -1031,7 +1074,7 @@ public class MainActivity extends AppCompatActivity {
 
                     boolean isAir = (selectedAirZipUri != null);
                     if (isAir) {
-                        ConfigEngine.deployAirExclusiveZip(MainActivity.this, BGMI_PKG, selectedAirZipUri, true);
+                        ConfigEngine.deployAirExclusiveZip(MainActivity.this, targetPkg, selectedAirZipUri, true);
                     }
 
                     int gfx = isAir ? 1
@@ -1040,7 +1083,7 @@ public class MainActivity extends AppCompatActivity {
                             : "Balanced".equals(quality) ? 3
                             : "HD".equals(quality) ? 4 : 5);
 
-                    ConfigEngine.patchAndApplyLive(MainActivity.this, BGMI_PKG, res, gfx, fps, style, shadows, aaMode, true);
+                    ConfigEngine.patchAndApplyLive(MainActivity.this, targetPkg, res, gfx, fps, style, shadows, aaMode, true);
 
                     runOnUiThread(() -> Toast.makeText(
                             MainActivity.this,
