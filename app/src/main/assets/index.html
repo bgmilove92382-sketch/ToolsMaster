@@ -2323,5 +2323,45 @@ setTimeout(function(){
 })();
 </script>
 
+
+<style id="tmSwipeChipsFixCss">
+  #page-bgmi .tm-gv-grid {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 8px !important;
+    padding-bottom: 4px;
+  }
+  #page-bgmi .tm-gv-grid::-webkit-scrollbar {
+    display: none;
+  }
+  #page-bgmi .tm-gv-chip {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+  }
+</style>
+
+<script id="tmSwipeChipsFixJs">
+(function(){
+  function hideModalAndUnlock() {
+    var m = document.getElementById("tmGameGateModal");
+    var p = document.getElementById("page-bgmi");
+    if (m) m.classList.remove("open");
+    if (p) p.classList.remove("tm-game-locked");
+  }
+  window.tmCloseGameGate = hideModalAndUnlock;
+
+  // Allow tapping backdrop or pressing Escape to dismiss modal if user wants to use top chips
+  document.addEventListener("click", function(e) {
+    var m = document.getElementById("tmGameGateModal");
+    if (m && m.classList.contains("open") && e.target === m) {
+      hideModalAndUnlock();
+    }
+  });
+})();
+</script>
+
 </body>
 </html>
