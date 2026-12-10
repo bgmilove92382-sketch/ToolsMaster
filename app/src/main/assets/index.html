@@ -2292,5 +2292,134 @@ setTimeout(function(){
 </script>
 <!-- TM_GAME_CHIPS_V2_END -->
 
+
+<style id="tmChipColorsOverrideCss">
+  #page-bgmi .tm-gv-chip,
+  #page-bgmi [data-game-chip],
+  #page-bgmi [data-pkg] {
+    background: var(--glass2, rgba(255,255,255,.06)) !important;
+    color: var(--ink, #f3f6fc) !important;
+    border-color: var(--line, rgba(148,163,184,.22)) !important;
+    box-shadow: none !important;
+  }
+  #page-bgmi .tm-gv-chip.tm-not-installed,
+  #page-bgmi [data-game-chip].tm-not-installed,
+  #page-bgmi [data-pkg].tm-not-installed {
+    border-color: rgba(239, 68, 68, 0.72) !important;
+    background: rgba(239, 68, 68, 0.14) !important;
+    color: #fca5a5 !important;
+  }
+  #page-bgmi .tm-gv-chip.tm-chip-green,
+  #page-bgmi [data-game-chip].tm-chip-green,
+  #page-bgmi [data-pkg].tm-chip-green {
+    background: linear-gradient(135deg, #10b981, #059669) !important;
+    color: #03150d !important;
+    border-color: #34d399 !important;
+    box-shadow: 0 8px 20px -8px rgba(16, 185, 129, 0.65) !important;
+  }
+  #page-bgmi .tm-gv-chip.tm-chip-red,
+  #page-bgmi [data-game-chip].tm-chip-red,
+  #page-bgmi [data-pkg].tm-chip-red {
+    background: linear-gradient(135deg, #ef4444, #b91c1c) !important;
+    color: #ffffff !important;
+    border-color: #f87171 !important;
+    box-shadow: 0 8px 20px -8px rgba(239, 68, 68, 0.65) !important;
+  }
+</style>
+
+<script id="tmChipColorsSyncJs">
+(function(){
+  function getActivePkg() {
+    try {
+      var p = localStorage.getItem("tm_active_game_pkg") || localStorage.getItem("tm_selected_game_pkg") || "";
+      if (p) return p.trim();
+    } catch (e) {}
+    return "";
+  }
+
+  function isPkgInstalled(pkg) {
+    if (!pkg) return true;
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.isGameInstalled === "function") {
+        return !!window.AndroidBridge.isGameInstalled(pkg);
+      }
+    } catch (e) {}
+    return true;
+  }
+
+  function syncSingleSelectedChip() {
+    var page = document.getElementById("page-bgmi");
+    if (!page) return;
+    var chips = Array.prototype.slice.call(page.querySelectorAll(".tm-gv-chip, [data-game-chip], [data-pkg]"));
+    if (!chips.length) return;
+
+    var activePkg = getActivePkg();
+    var selectedEl = null;
+
+    chips.forEach(function(el) {
+      var pkg = el.getAttribute("data-pkg") || "";
+      if (!pkg) {
+        var oc = el.getAttribute("onclick") || "";
+        var m = oc.match(/com\.[a-zA-Z0-9_.]+/);
+        if (m) pkg = m[0];
+      }
+      if (!selectedEl && activePkg && pkg === activePkg) {
+        selectedEl = el;
+      }
+    });
+
+    if (!selectedEl) {
+      selectedEl = chips.find(function(el) {
+        return el.classList.contains("on") || el.classList.contains("active") || el.getAttribute("aria-pressed") === "true";
+      }) || chips[0];
+    }
+
+    chips.forEach(function(el) {
+      var pkg = el.getAttribute("data-pkg") || "";
+      if (!pkg) {
+        var oc = el.getAttribute("onclick") || "";
+        var m = oc.match(/com\.[a-zA-Z0-9_.]+/);
+        if (m) pkg = m[0];
+      }
+      var installed = isPkgInstalled(pkg);
+      var isSelected = (el === selectedEl);
+
+      el.classList.remove("tm-chip-green", "tm-chip-red", "tm-not-installed");
+      if (!installed) {
+        el.classList.add("tm-not-installed");
+      }
+      if (isSelected) {
+        if (installed) {
+          el.classList.add("tm-chip-green");
+        } else {
+          el.classList.add("tm-chip-red");
+        }
+      }
+    });
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    syncSingleSelectedChip();
+    setTimeout(syncSingleSelectedChip, 250);
+    setTimeout(syncSingleSelectedChip, 850);
+  });
+
+  document.addEventListener("click", function(e) {
+    var chip = e.target && e.target.closest("#page-bgmi .tm-gv-chip, #page-bgmi [data-game-chip], #page-bgmi [data-pkg]");
+    if (chip) {
+      var oc = chip.getAttribute("onclick") || "";
+      var m = oc.match(/com\.[a-zA-Z0-9_.]+/);
+      if (m) {
+        try { localStorage.setItem("tm_active_game_pkg", m[0]); } catch (err) {}
+      }
+      setTimeout(syncSingleSelectedChip, 40);
+      setTimeout(syncSingleSelectedChip, 180);
+    } else if (e.target && e.target.closest("#page-bgmi")) {
+      setTimeout(syncSingleSelectedChip, 80);
+    }
+  }, true);
+})();
+</script>
+
 </body>
 </html>
