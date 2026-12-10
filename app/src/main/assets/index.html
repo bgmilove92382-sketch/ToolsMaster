@@ -2175,5 +2175,153 @@ setTimeout(function(){
   }
 })();
 </script>
+
+<style id="tmGameChipBarCss">
+  .tm-gv-card {
+    background: linear-gradient(165deg, var(--glass), var(--glass2));
+    border: 1px solid var(--line);
+    border-radius: 26px;
+    padding: 16px 18px;
+    margin-bottom: 14px;
+    position: relative;
+  }
+  .tm-gv-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .tm-gv-title {
+    font-size: 15px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -.02em;
+  }
+  .tm-gv-pkg {
+    font-size: 11px;
+    color: var(--mute);
+    font-family: monospace;
+  }
+  .tm-gv-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .tm-gv-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--glass2);
+    color: var(--ink);
+    font-size: 12.5px;
+    font-weight: 800;
+    transition: transform .12s ease, background .2s ease, border-color .2s ease;
+  }
+  .tm-gv-chip:active { transform: scale(.96); }
+  .tm-gv-chip.on {
+    background: linear-gradient(135deg, var(--g1), var(--g2));
+    color: var(--on);
+    border-color: transparent;
+    box-shadow: 0 8px 20px -8px var(--glow);
+  }
+</style>
+
+<script id="tmGameChipBarScript">
+(function(){
+  const ITEMS = [
+    { label: "BGMI", pkg: "com.pubg.imobile" },
+    { label: "BGMI Air", pkg: "com.krafton.bgmilite" },
+    { label: "BGMI KR", pkg: "com.pubg.krmobile" },
+    { label: "PUBG Mobile", pkg: "com.tencent.ig" }
+  ];
+  const KEY_PKG = "tm_active_game_pkg";
+  const KEY_LBL = "tm_active_game_label";
+
+  function readCur() {
+    let pkg = "com.pubg.imobile", label = "BGMI";
+    try {
+      const sp = localStorage.getItem(KEY_PKG);
+      const sl = localStorage.getItem(KEY_LBL);
+      if (sp) pkg = sp;
+      if (sl) label = sl;
+    } catch (e) {}
+    return { pkg, label };
+  }
+
+  function renderChips() {
+    const page = document.getElementById("page-bgmi");
+    if (!page) return;
+    const cur = readCur();
+
+    let card = document.getElementById("tmGameChipCard");
+    if (!card) {
+      card = document.createElement("div");
+      card.id = "tmGameChipCard";
+      card.className = "tm-gv-card";
+      const head = page.querySelector(".section-head");
+      if (head && head.parentNode) {
+        head.insertAdjacentElement("afterend", card);
+      } else {
+        page.prepend(card);
+      }
+    }
+
+    const chipsHtml = ITEMS.map(function(it) {
+      const isOn = it.pkg === cur.pkg;
+      return '<button type="button" class="tm-gv-chip' + (isOn ? ' on' : '') + '" onclick="window.tmSelectGameChip('' + it.pkg + '', '' + it.label + '')">'
+        + '<span>' + it.label + '</span>'
+        + '</button>';
+    }).join("");
+
+    card.innerHTML = '<div class="tm-gv-head">'
+      + '<span class="tm-gv-title">Game version</span>'
+      + '<span class="tm-gv-pkg" id="tmActiveChipPkg">' + cur.pkg + '</span>'
+      + '</div>'
+      + '<div class="tm-gv-grid">' + chipsHtml + '</div>';
+
+    const airBar = document.getElementById("tmAirInlineBar");
+    if (airBar && card.parentNode) {
+      card.insertAdjacentElement("afterend", airBar);
+    }
+  }
+
+  window.tmSelectGameChip = function(pkg, label) {
+    try {
+      localStorage.setItem(KEY_PKG, pkg);
+      localStorage.setItem(KEY_LBL, label);
+      if (window.AndroidBridge && typeof window.AndroidBridge.setTargetGamePackage === "function") {
+        window.AndroidBridge.setTargetGamePackage(pkg);
+      }
+    } catch (e) {}
+    renderChips();
+    if (typeof toast === "function") toast("Target: " + label);
+  };
+
+  function bootChips() {
+    const cur = readCur();
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.setTargetGamePackage === "function") {
+        window.AndroidBridge.setTargetGamePackage(cur.pkg);
+      }
+    } catch (e) {}
+    renderChips();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function() {
+      bootChips();
+      setTimeout(bootChips, 300);
+    });
+  } else {
+    bootChips();
+    setTimeout(bootChips, 300);
+  }
+})();
+</script>
+
 </body>
 </html>
