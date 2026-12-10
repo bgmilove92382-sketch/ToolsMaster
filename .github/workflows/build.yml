@@ -14,6 +14,23 @@ jobs:
           gradle-version: '8.7'
       - name: Build Debug APK
         run: gradle assembleDebug
+      - name: Sign APK with Permanent Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -e
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/release.jks"
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
+          for apk in app/build/outputs/apk/debug/*.apk; do
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$apk" "$RUNNER_TEMP/aligned.apk"
+            mv "$RUNNER_TEMP/aligned.apk" "$apk"
+            "$BUILD_TOOLS/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass "pass:$KEYSTORE_PASSWORD" --key-pass "pass:$KEY_PASSWORD" "$apk"
+            "$BUILD_TOOLS/apksigner" verify "$apk"
+          done
+          rm -f "$RUNNER_TEMP/release.jks"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
