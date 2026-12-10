@@ -1971,5 +1971,175 @@ setTimeout(function(){
 }, 5600);
 </script>
 
+
+<style id="tmGameGateCss">
+  #page-bgmi.tm-game-locked .card,
+  #page-bgmi.tm-game-locked .tm-air-inline {
+    filter: blur(8px) !important;
+    opacity: 0.45 !important;
+    pointer-events: none !important;
+    user-select: none !important;
+  }
+  #tmGameGateModal {
+    position: fixed;
+    inset: 0;
+    z-index: 9992;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    background: rgba(2, 5, 13, 0.65);
+  }
+  #tmGameGateModal.open { display: flex; }
+  .tm-gate-box {
+    width: 100%;
+    max-width: 390px;
+    background: var(--raise, #0f1426);
+    color: var(--ink, #f3f6fc);
+    border: 1px solid var(--line, rgba(148,163,184,.2));
+    border-radius: 26px;
+    padding: 20px;
+  }
+  .tm-gate-title { font-size: 18px; font-weight: 800; margin: 0 0 6px; }
+  .tm-gate-sub { font-size: 12.5px; color: var(--mute, #8c9ab8); margin: 0 0 14px; }
+  .tm-gate-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tm-gate-btn {
+    padding: 13px 10px;
+    border-radius: 16px;
+    border: 1px solid var(--line, rgba(148,163,184,.2));
+    background: var(--glass2, rgba(255,255,255,.06));
+    font-weight: 800;
+    font-size: 13.5px;
+  }
+  .tm-gate-btn.primary {
+    background: linear-gradient(135deg, var(--g1, #38bdf8), var(--g2, #818cf8));
+    color: var(--on, #040814);
+    border-color: transparent;
+  }
+  .tm-gate-status {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    display: none;
+  }
+  .tm-gate-status.err {
+    display: block;
+    background: var(--bad-soft, rgba(251,113,133,.15));
+    color: var(--bad, #fb7185);
+  }
+  .tm-gate-status.ok {
+    display: block;
+    background: var(--ok-soft, rgba(52,211,153,.15));
+    color: var(--ok, #34d399);
+  }
+</style>
+
+<div id="tmGameGateModal" role="dialog" aria-modal="true">
+  <div class="tm-gate-box">
+    <h3 class="tm-gate-title">Select Target Game</h3>
+    <p class="tm-gate-sub">Choose your game to scan installation and unlock graphics tuning.</p>
+    <div class="tm-gate-grid">
+      <button type="button" class="tm-gate-btn primary" onclick="window.tmSelectBgmiTarget('com.pubg.imobile', 'BGMI')">BGMI</button>
+      <button type="button" class="tm-gate-btn" onclick="window.tmSelectBgmiTarget('com.krafton.bgmilite', 'BGMI Air')">BGMI Air</button>
+    </div>
+    <div id="tmGateStatus" class="tm-gate-status"></div>
+  </div>
+</div>
+
+<script id="tmGameGateScript">
+(function(){
+  const PKG_KEY = "tm_selected_game_pkg";
+  const LABEL_KEY = "tm_selected_game_label";
+
+  function checkInstalled(pkg) {
+    try {
+      if (window.AndroidBridge && typeof window.AndroidBridge.isGameInstalled === "function") {
+        return !!window.AndroidBridge.isGameInstalled(pkg);
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function setLocked(locked) {
+    const page = document.getElementById("page-bgmi");
+    if (page) page.classList.toggle("tm-game-locked", !!locked);
+  }
+
+  window.tmOpenBgmiGate = function(forceShow) {
+    const modal = document.getElementById("tmGameGateModal");
+    const st = document.getElementById("tmGateStatus");
+    if (st) { st.className = "tm-gate-status"; st.textContent = ""; }
+    const savedPkg = localStorage.getItem(PKG_KEY);
+    if (!forceShow && savedPkg && checkInstalled(savedPkg)) {
+      try {
+        if (window.AndroidBridge && typeof window.AndroidBridge.setTargetGamePackage === "function") {
+          window.AndroidBridge.setTargetGamePackage(savedPkg);
+        }
+      } catch (e) {}
+      setLocked(false);
+      if (modal) modal.classList.remove("open");
+      return;
+    }
+    setLocked(true);
+    if (modal) modal.classList.add("open");
+  };
+
+  window.tmSelectBgmiTarget = function(pkg, label) {
+    const st = document.getElementById("tmGateStatus");
+    if (st) {
+      st.className = "tm-gate-status ok";
+      st.textContent = "Scanning device for " + label + "...";
+    }
+    if (checkInstalled(pkg)) {
+      try {
+        localStorage.setItem(PKG_KEY, pkg);
+        localStorage.setItem(LABEL_KEY, label);
+        if (window.AndroidBridge && typeof window.AndroidBridge.setTargetGamePackage === "function") {
+          window.AndroidBridge.setTargetGamePackage(pkg);
+        }
+      } catch (e) {}
+      if (st) {
+        st.className = "tm-gate-status ok";
+        st.textContent = label + " found · Unlocking settings...";
+      }
+      setLocked(false);
+      setTimeout(function() {
+        const modal = document.getElementById("tmGameGateModal");
+        if (modal) modal.classList.remove("open");
+      }, 220);
+    } else {
+      setLocked(true);
+      if (st) {
+        st.className = "tm-gate-status err";
+        st.textContent = "Game not installed (" + label + " not found)";
+      }
+    }
+  };
+
+  document.addEventListener("click", function(e) {
+    const btn = e.target && e.target.closest('.nav button[data-tab="bgmi"]');
+    if (btn) {
+      setTimeout(function() { window.tmOpenBgmiGate(true); }, 60);
+    }
+  }, true);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function() {
+      setLocked(true);
+      if (document.getElementById("page-bgmi")?.classList.contains("active")) {
+        window.tmOpenBgmiGate(false);
+      }
+    });
+  } else {
+    setLocked(true);
+    if (document.getElementById("page-bgmi")?.classList.contains("active")) {
+      window.tmOpenBgmiGate(false);
+    }
+  }
+})();
+</script>
+
 </body>
 </html>
