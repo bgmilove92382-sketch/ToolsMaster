@@ -1949,9 +1949,9 @@ setTimeout(function() {
 (function(){
   function restoreLastTab() {
     try {
-      const savedTab = localStorage.getItem('tm_active_tab');
-      if (savedTab && document.getElementById('page-' + savedTab)) {
-        switchTab(savedTab);
+      localStorage.setItem('tm_active_tab', 'dashboard');
+      if (typeof switchTab === 'function' && document.getElementById('page-dashboard')) {
+        switchTab('dashboard');
       }
     } catch (e) {}
   }
