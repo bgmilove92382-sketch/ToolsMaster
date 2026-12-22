@@ -13,6 +13,13 @@ input, textarea, [contenteditable="true"], .allow-select {
   user-select: text !important;
   -webkit-touch-callout: default !important;
 }
+/* tm-ui-bundle-fix */
+body.light, body[data-theme="light"], .light-theme { color:#0f172a !important; }
+body.dark, body[data-theme="dark"], .dark-theme { color:#f8fafc !important; }
+body.light .chip, body.light [class*="chip"] { opacity:.95 !important; color:#0f172a !important; border-color:#cbd5e1 !important; }
+main, .content, .scroll-area { padding-bottom:96px !important; }
+.module-card img, .module-card .bg, .module-card [class*="bg"], [class*="module"] img { opacity:.82 !important; filter:brightness(.88) !important; }
+.module-card::before, .module-card::after, [class*="module"]::before { opacity:.25 !important; }
 </style>
 <script>(function(){try{if((localStorage.getItem('tm_app_theme')||'dark')==='dark')document.documentElement.classList.add('tm-dark')}catch(e){}})();</script>
 <meta charset="UTF-8">
