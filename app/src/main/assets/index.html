@@ -23,7 +23,7 @@ main, .content, .scroll-area { padding-bottom:96px !important; }
 </style>
 <script>(function(){try{if((localStorage.getItem('tm_app_theme')||'dark')==='dark')document.documentElement.classList.add('tm-dark')}catch(e){}})();</script>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#e8ebf0">
 <title>Tools Master</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2522,5 +2522,31 @@ document.addEventListener("selectstart", function(e){
   if (!e.target.closest("input, textarea, [contenteditable='true'], .allow-select")) e.preventDefault();
 }, {capture:true});
 </script>
+<style id="tm-fix-v3">
+/* theme text */
+body{color:var(--ink)!important}
+/* unselected game chips: readable in both themes */
+html #page-bgmi .tm-gv-chip:not(.tm-picked-green):not(.tm-picked-red):not(.on):not(.active),
+html #page-bgmi [data-game-chip]:not(.tm-picked-green):not(.tm-picked-red):not(.on):not(.active){
+  background:var(--raise)!important;color:var(--ink)!important;-webkit-text-fill-color:var(--ink)!important;
+  border:1px solid var(--mute)!important;opacity:1!important;filter:none!important;text-shadow:none!important}
+html #page-bgmi .tm-gv-chip:not(.tm-picked-green):not(.tm-picked-red):not(.on):not(.active) *,
+html #page-bgmi [data-game-chip]:not(.tm-picked-green):not(.tm-picked-red):not(.on):not(.active) *{
+  color:inherit!important;-webkit-text-fill-color:inherit!important;opacity:1!important}
+/* clear the bottom nav */
+html .page{padding-bottom:calc(var(--nav-h) + var(--sb) + 32px)!important}
+/* no pinch zoom, scrolling kept */
+html,body{touch-action:pan-x pan-y}
+/* module card artwork */
+html #page-modules .tm-mod-bg{opacity:.42!important;filter:none!important;
+  -webkit-mask:linear-gradient(90deg,rgba(0,0,0,.35),#000 65%)!important;
+  mask:linear-gradient(90deg,rgba(0,0,0,.35),#000 65%)!important}
+html.tm-dark #page-modules .tm-mod-bg{opacity:.55!important}
+#page-modules .tm-mod-title,#page-modules .tm-mod-ver,#page-modules .tm-mod-desc,#page-modules .tm-mod-author{
+  text-shadow:0 0 3px var(--raise),0 1px 6px var(--raise)}
+#page-modules .tm-mod-desc{opacity:1!important}
+/* keep inputs usable */
+input,textarea{-webkit-user-select:text!important;user-select:text!important}
+</style>
 </body>
 </html>
