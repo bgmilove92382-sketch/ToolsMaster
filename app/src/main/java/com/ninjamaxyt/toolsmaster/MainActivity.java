@@ -374,7 +374,8 @@ public class MainActivity extends AppCompatActivity {
                 : "";
 
         final WebView wv = new WebView(this);
-        WebSettings s = wv.getSettings();
+        disableWebViewSelection(wv);
+WebSettings s = wv.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
@@ -418,7 +419,8 @@ public class MainActivity extends AppCompatActivity {
                     return false;
                 }
                 WebView temp = new WebView(MainActivity.this);
-                temp.setWebViewClient(new WebViewClient() {
+                disableWebViewSelection(temp);
+temp.setWebViewClient(new WebViewClient() {
                     @Override
                     public boolean shouldOverrideUrlLoading(WebView v, android.webkit.WebResourceRequest req) {
                         if (req != null && req.getUrl() != null) openExternalUrl(req.getUrl().toString());
@@ -448,7 +450,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void initWebUi() {
         webView = new WebView(this);
-        setContentView(webView);
+        disableWebViewSelection(webView);
+setContentView(webView);
 
         WebSettings ws = webView.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -1427,6 +1430,15 @@ public class MainActivity extends AppCompatActivity {
         activeForceDialog = dlg;
     }
 
+
+    
+    // tm-block-webview-selection
+    private void disableWebViewSelection(android.webkit.WebView target) {
+        if (target == null) return;
+        target.setLongClickable(false);
+        target.setOnLongClickListener(v -> true);
+        target.setOnCreateContextMenuListener((menu, v, menuInfo) -> {});
+    }
 
     private void syncWebVersionBadge(android.webkit.WebView webView) {
         if (webView == null) return;

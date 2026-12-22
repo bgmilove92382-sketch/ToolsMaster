@@ -1,7 +1,19 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<style id="tmBootBg">html,body{background:#f1f5fb!important;margin:0}html.tm-dark,html.tm-dark body{background:#070913!important}</style>
+<style id="tmBootBg">html,body{background:#f1f5fb!important;margin:0}html.tm-dark,html.tm-dark body{background:#070913!important}/* tm-no-select */
+html, body, #app, .card, .panel, .module-card, .setting-row, [class*="card"], [class*="item"] {
+  -webkit-user-select: none !important;
+  user-select: none !important;
+  -webkit-touch-callout: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+input, textarea, [contenteditable="true"], .allow-select {
+  -webkit-user-select: text !important;
+  user-select: text !important;
+  -webkit-touch-callout: default !important;
+}
+</style>
 <script>(function(){try{if((localStorage.getItem('tm_app_theme')||'dark')==='dark')document.documentElement.classList.add('tm-dark')}catch(e){}})();</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2495,5 +2507,13 @@ setTimeout(function(){
 })();
 </script>
 
+<script>/* tm-no-select */
+document.addEventListener("contextmenu", function(e){
+  if (!e.target.closest("input, textarea, [contenteditable='true'], .allow-select")) e.preventDefault();
+}, {capture:true});
+document.addEventListener("selectstart", function(e){
+  if (!e.target.closest("input, textarea, [contenteditable='true'], .allow-select")) e.preventDefault();
+}, {capture:true});
+</script>
 </body>
 </html>
